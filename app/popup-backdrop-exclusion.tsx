@@ -24,7 +24,7 @@ export default function PopupBackdropExclusion() {
       popups.forEach(element => { if (!observed.has(element)) { resize.observe(element); observed.add(element); } });
       if (!popups.length) { clean(); return; }
       const bounds = popups.map(element => ({ rect: element.getBoundingClientRect(), radius: parseFloat(getComputedStyle(element).borderRadius) || 0 }));
-      const targets = new Set<HTMLElement | SVGElement>(root.querySelectorAll<HTMLElement>('.wordmark,.top-center,.local-clock,.session-label,.timer,.timer-caption,.start-button,.session-progress>span,.task-entry,.scene-caption,.bottom-note,.support-button,.youtube-start'));
+      const targets = new Set<HTMLElement | SVGElement>(root.querySelectorAll<HTMLElement>('.wordmark,.top-center,.local-clock,.session-label,.timer,.timer-caption,.start-button,.session-progress>span,.task-entry,.scene-caption,.bottom-note,.youtube-start'));
       root.querySelectorAll<HTMLElement>('.glass').forEach(glass => {
         if (glass.closest(popupSelector)) return;
         [...glass.children].forEach(child => {
