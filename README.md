@@ -9,6 +9,7 @@ Kendine bir alan aç. Minimal bir Pomodoro alanı; Next.js, React ve Cloudflare 
 - Ayarlanabilir odaklanma, kısa mola ve uzun mola süreleri (1–180 dakika).
 - Başlat, duraklat, devam et, sıfırla ve seans değiştir. Sekme arka plandayken de duvar saatine göre doğru ilerler.
 - Manuel ve isteğe bağlı otomatik tam ekran. Space: başlat/duraklat, F: tam ekran, Escape: paneli kapat.
+- Türkçe ve İngilizce arayüz. Dil, Ayarlar panelinden seçilir ve tercih tarayıcıda saklanır.
 - Üç manzara, döngü halinde HD video, YouTube bağlantıları ve kendi HTTPS MP4/WebM bağlantını kullanma. Üç hazır 4K YouTube kaynağı eklenmiştir. Kaliteyi YouTube belirler; oynatıcının kalite menüsü uygulamadan açılabilir. Zorunlu 4K API'si yoktur.
 - Howler.js ile bağımsız ses karıştırıcısı: gerçek yağmur, şömine, dalga ve kuş kayıtları; ayrıca pembe ve beyaz gürültü. Kayıtlar Blanket arşivinden alınır ve bu projede barındırılır. OGG ve MP3 sürümleri bulunur; yalnızca seçilen kayıt indirilir.
 - Video sesi için bağımsız kapatma ve seviye ayarı. Kaynak video ses kanalı içermiyorsa sessiz kalır.

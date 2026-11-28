@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Howl } from 'howler';
 import { soundList } from './sound-catalog';
+import { useLanguage } from './i18n';
 
 export function useAmbientAudio(volumes: Record<string, number>, muted: boolean, onError: (message: string) => void, globalGain = 1) {
   const [states, setStates] = useState<Record<string, 'loading' | 'playing' | 'paused' | 'error'>>({});
   const players = useRef(new Map<string, Howl>());
-  const latest = useRef({ volumes, muted, onError, globalGain });
-  latest.current = { volumes, muted, onError, globalGain };
+  const { language, c } = useLanguage();
+  const latest = useRef({ volumes, muted, onError, globalGain, c, language });
+  latest.current = { volumes, muted, onError, globalGain, c, language };
   const update = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -30,13 +32,13 @@ export function useAmbientAudio(volumes: Record<string, number>, muted: boolean,
               onloaderror: () => {
                 if (cancelled) return;
                 setStates(s => ({ ...s, [sound.id]: 'error' }));
-                latest.current.onError(`${sound.name} kaydı yüklenemedi. Bağlantını kontrol edip tekrar açabilirsin.`);
+                latest.current.onError(latest.current.c.audio.loadFailed(sound.name[latest.current.language]));
                 const failed = players.current.get(sound.id);
                 failed?.unload(); players.current.delete(sound.id);
               },
               onplayerror: () => {
                 if (cancelled) return;
-                latest.current.onError('Sesi başlatmak için ses düğmesine tekrar dokun.');
+                latest.current.onError(latest.current.c.audio.playBlocked);
                 players.current.get(sound.id)?.once('unlock', () => update.current());
               },
               onplay: () => { if (!cancelled) setStates(s => ({ ...s, [sound.id]: 'playing' })); },
@@ -57,7 +59,7 @@ export function useAmbientAudio(volumes: Record<string, number>, muted: boolean,
         });
       };
       update.current();
-    }).catch(() => { if (!cancelled) latest.current.onError('Ses oynatıcısı yüklenemedi. Sayfayı yenileyip tekrar deneyebilirsin.'); });
+    }).catch(() => { if (!cancelled) latest.current.onError(latest.current.c.audio.engineFailed); });
     return () => {
       cancelled = true; update.current = () => {};
       stops.forEach(clearTimeout);

@@ -2,20 +2,21 @@
 
 import { createYouTubePlayback } from './youtube-playback';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { useLanguage } from './i18n';
 
 let apiPromise: Promise<typeof YT> | undefined;
-function youtubeApi() {
+function youtubeApi(messages: { timeout: string; apiError: string }) {
   const target = window as Window & { YT?: typeof YT; onYouTubeIframeAPIReady?: () => void };
   if (target.YT?.Player) return Promise.resolve(target.YT);
   if (!apiPromise) apiPromise = new Promise<typeof YT>((resolve, reject) => {
     const previous = target.onYouTubeIframeAPIReady;
-    const timeout = setTimeout(() => { apiPromise = undefined; reject(new Error('YouTube bağlantısı zaman aşımına uğradı.')); }, 20000);
+    const timeout = setTimeout(() => { apiPromise = undefined; reject(new Error(messages.timeout)); }, 20000);
     target.onYouTubeIframeAPIReady = () => { clearTimeout(timeout); previous?.(); resolve(target.YT!); };
     const existing = document.getElementById('void-youtube-api');
     if (!existing) {
       const script = document.createElement('script'); script.id = 'void-youtube-api';
       script.src = 'https://www.youtube.com/iframe_api'; script.async = true;
-      script.onerror = () => { clearTimeout(timeout); script.remove(); apiPromise = undefined; reject(new Error('YouTube API yüklenemedi.')); };
+      script.onerror = () => { clearTimeout(timeout); script.remove(); apiPromise = undefined; reject(new Error(messages.apiError)); };
       document.head.appendChild(script);
     }
   });
@@ -46,12 +47,12 @@ export const focusVideos = [
 
 export type YouTubeController = { play: () => void };
 type Props = { videoId: string; volume: number; startMuted: boolean; onSoundRequired: (required: boolean) => void; onPlaying: () => void; onError: (message: string) => void; onBlocked: () => void; onQuality: (quality: string) => void };
-const qualityLabels: Record<string, string> = { tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p', hd1080: '1080p', hd1440: '1440p', hd2160: '2160p · 4K', highres: 'Yüksek çözünürlük' };
 
 export default forwardRef<YouTubeController, Props>(function YouTubeBackground(props, ref) {
+  const { c } = useLanguage();
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YT.Player | null>(null);
-  const latest = useRef(props); latest.current = props;
+  const latest = useRef({ ...props, c }); latest.current = { ...props, c };
   const playerReady = useRef(false);
   const playback = useRef<ReturnType<typeof createYouTubePlayback> | null>(null);
   useEffect(() => {
@@ -77,12 +78,12 @@ export default forwardRef<YouTubeController, Props>(function YouTubeBackground(p
     let retryWatchdog: ReturnType<typeof setTimeout> | undefined;
     playerReady.current = false;
     playback.current = null;
-    void youtubeApi().then(api => {
+    void youtubeApi({ timeout: latest.current.c.youtube.timeout, apiError: latest.current.c.youtube.apiError }).then(api => {
       if (cancelled || !host.current) return;
       const iframe = document.createElement('iframe');
       const parameters = new URLSearchParams({ enablejsapi: '1', origin: location.origin, autoplay: '1', mute: '1', playsinline: '1', controls: '1', rel: '0', loop: '1', playlist: props.videoId });
       iframe.src = `https://www.youtube-nocookie.com/embed/${props.videoId}?${parameters}`;
-      iframe.title = 'YouTube arka plan videosu';
+      iframe.title = latest.current.c.youtube.iframeTitle;
       iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
       iframe.allowFullscreen = true; iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       host.current.replaceChildren(iframe);
@@ -109,16 +110,17 @@ export default forwardRef<YouTubeController, Props>(function YouTubeBackground(p
           if (event.data === 1) { clearTimeout(watchdog); clearTimeout(retryWatchdog); latest.current.onPlaying(); }
           if (event.data === 0) event.target.playVideo();
         },
-        onPlaybackQualityChange: event => { if (!cancelled) latest.current.onQuality(qualityLabels[event.data] || 'Otomatik'); },
+        onPlaybackQualityChange: event => { if (!cancelled) latest.current.onQuality(event.data); },
         onAutoplayBlocked: () => { if (!cancelled) playback.current?.blocked(); },
         onError: event => {
           if (cancelled) return;
           const errorCode = Number(event.data);
-          const reason = [101,150].includes(errorCode) ? 'Video sahibi sitelerde oynatmaya izin vermiyor.' : errorCode === 100 ? 'Bu video bulunamadı veya gizli.' : errorCode === 153 ? 'YouTube bu tarayıcıdan oynatmaya izin vermedi.' : 'YouTube videosu yüklenemedi.';
-          latest.current.onError(`${reason} Başka bir video deneyebilirsin.`);
+          const messages = latest.current.c.youtube;
+          const reason = [101,150].includes(errorCode) ? messages.owner : errorCode === 100 ? messages.missing : errorCode === 153 ? messages.browser : messages.generic;
+          latest.current.onError(`${reason} ${messages.tryAnother}`);
         },
       } });
-    }).catch(() => { if (!cancelled) latest.current.onError('YouTube bağlantısı kurulamadı. Manzara fotoğrafı gösteriliyor.'); });
+    }).catch(() => { if (!cancelled) latest.current.onError(latest.current.c.youtube.connection); });
     return () => { cancelled = true; clearTimeout(watchdog); clearTimeout(retryWatchdog); playback.current = null; playerReady.current = false; player.current?.destroy(); player.current = null; };
   }, [props.videoId]);
   useEffect(() => { if (playerReady.current) playback.current?.setVolume(); }, [props.volume]);

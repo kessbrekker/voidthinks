@@ -13,6 +13,7 @@ import ActivityCalendar, { localDayKey } from './activity-calendar';
 import { emptyVolumes, soundList } from './sound-catalog';
 import { useAmbientAudio } from './use-ambient-audio';
 import YouTubeBackground, { focusVideos, parseYouTubeUrl, type YouTubeController } from './youtube-background';
+import { languages, useLanguage } from './i18n';
 import { AudioLines, Check, ChevronRight, Expand, Info, Leaf, Minimize2, Mountain, Pause, Play, Plus, RotateCcw, Settings2, SkipForward, Volume2, VolumeX, Waves, X, Youtube } from 'lucide-react';
 
 import { nextSession, type Mode } from './pomodoro';
@@ -20,15 +21,15 @@ type Settings = { focus: number; short: number; long: number; autoFullscreen: bo
 type Stats = { total: number; sessions: number; days: Record<string, number> };
 const defaults: Settings = { focus: 25, short: 5, long: 15, autoFullscreen: false };
 const scenes = [
-  { name: 'Dağların arasında', tag: 'DOĞANIN RİTMİNDE', image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2560&q=85', icon: Mountain },
-  { name: 'Ormanın sessizliği', tag: 'BİRAZ YAVAŞLA', image: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2560&q=85', icon: Leaf },
-  { name: 'Kıyıda bir an', tag: 'ZİHNİNE YER AÇ', image: 'https://images.unsplash.com/photo-1471922694854-ff1b63b20054?auto=format&fit=crop&w=2560&q=85', icon: Waves },
-];
+  { key: 'mountains', image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2560&q=85', icon: Mountain },
+  { key: 'forest', image: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2560&q=85', icon: Leaf },
+  { key: 'coast', image: 'https://images.unsplash.com/photo-1471922694854-ff1b63b20054?auto=format&fit=crop&w=2560&q=85', icon: Waves },
+] as const;
 const dayKey = () => localDayKey(new Date());
 const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-const duration = (seconds: number) => `${Math.floor(seconds / 3600)} sa ${Math.floor(seconds % 3600 / 60)} dk`;
 
 export default function Home() {
+  const { language, setLanguage, c } = useLanguage();
   const [settings, setSettings] = useState<Settings>(defaults);
   const [mode, setMode] = useState<Mode>('focus');
   const [remaining, setRemaining] = useState(1500);
@@ -48,7 +49,7 @@ export default function Home() {
   const [youtubeBlocked, setYoutubeBlocked] = useState(false);
   const [youtubeAutoplayMuted, setYoutubeAutoplayMuted] = useState(false);
   const [youtubeNeedsSound, setYoutubeNeedsSound] = useState(false);
-  const [youtubeQuality, setYoutubeQuality] = useState('Otomatik');
+  const [youtubeQuality, setYoutubeQuality] = useState('auto');
   const [volumes, setVolumes] = useState<Record<string, number>>(emptyVolumes);
   const [muted, setMuted] = useState(false);
   const [soundPreferences, setSoundPreferences] = useState<SoundPreferences>(defaultSoundPreferences);
@@ -103,12 +104,17 @@ export default function Home() {
       }
     } catch { /* A fresh space if storage is unavailable. */ }
     setReady(true);
-    const updateClock = () => setClock(new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
-    updateClock(); const timer = setInterval(updateClock, 10000);
     const listener = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', listener);
-    return () => { clearInterval(timer); document.removeEventListener('fullscreenchange', listener); };
+    return () => document.removeEventListener('fullscreenchange', listener);
   }, []);
+
+  useEffect(() => {
+    const updateClock = () => setClock(new Date().toLocaleTimeString(language === 'tr' ? 'tr-TR' : 'en-US', { hour: '2-digit', minute: '2-digit' }));
+    updateClock();
+    const timer = setInterval(updateClock, 10000);
+    return () => clearInterval(timer);
+  }, [language]);
 
   useEffect(() => {
     if (ready) try { localStorage.setItem('void.v1', JSON.stringify({ settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, cycleSessions, background: youtubeId ? { type: 'youtube', id: youtubeId } : customVideo ? { type: 'video', url: customVideo } : { type: 'image' } })); } catch { /* Private mode can block storage. */ }
@@ -139,16 +145,22 @@ export default function Home() {
         if (sessionMode === 'focus') {
           setCycleSessions(next.sessions);
           setStats(s => ({ ...s, sessions: s.sessions + 1 }));
-          setNotice(next.mode === 'long' ? 'Dört odak seansı tamamlandı. Uzun molan hazır; istediğinde başlat.' : 'Odak seansın tamamlandı. Kısa molan hazır; istediğinde başlat.');
-        } else setNotice('Molan bitti. Hazır olduğunda yeniden başlayabilirsin.');
+          setNotice(next.mode === 'long' ? c.notices.longBreak : c.notices.shortBreak);
+        } else setNotice(c.notices.breakOver);
       }
     };
     const timer = setInterval(() => tick(), 200);
     const visibility = () => tick(); document.addEventListener('visibilitychange', visibility);
     return () => { clearInterval(timer); tick(false); document.removeEventListener('visibilitychange', visibility); };
-  }, [running, playCue]);
+  }, [running, playCue, c]);
 
-  useEffect(() => { document.title = running ? `${formatTime(remaining)} · ${mode === 'focus' ? 'Odaklan' : 'Mola'} — void` : 'void — Kendine bir alan aç.'; }, [remaining, running, mode]);
+  useEffect(() => {
+    const title = running ? c.timer.documentRunning(formatTime(remaining), mode === 'focus' ? c.timer.focusTitle : c.timer.breakTitle) : c.meta.title;
+    document.title = title;
+    // Next's metadata manager can re-apply the server title after hydration; reassert once effects settle.
+    const timer = setTimeout(() => { if (document.title !== title) document.title = title; }, 250);
+    return () => clearTimeout(timer);
+  }, [remaining, running, mode, c]);
   useEffect(() => { if (!notice) return; const timeout = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timeout); }, [notice]);
   useEffect(() => {
     if (videoRef.current) { videoRef.current.volume = effectiveVideoVolume / 100; videoRef.current.muted = effectiveVideoVolume === 0; }
@@ -158,9 +170,9 @@ export default function Home() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-      else setNotice('Bu tarayıcı tam ekranı desteklemiyor. Ana ekrana ekleyerek kullanabilirsin.');
-    } catch { setNotice('Tam ekran açılamadı. Tarayıcının tam ekran iznini kontrol et.'); }
-  }, []);
+      else setNotice(c.notices.fullscreenUnsupported);
+    } catch { setNotice(c.notices.fullscreenFailed); }
+  }, [c]);
   const toggleTimer = useCallback(() => {
     if (running) { setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000))); setRunning(false); return; }
     if (!remaining) { setRemaining(settings[mode] * 60); deadline.current = Date.now() + settings[mode] * 60000; }
@@ -182,6 +194,7 @@ export default function Home() {
   const cycleSession = mode === 'focus' ? cycleCompleted + 1 : Math.max(1, cycleCompleted);
   const activeSounds = Object.values(volumes).filter(v => v > 0).length;
   const currentScene = scenes[scene];
+  const currentSceneCopy = c.scenes[currentScene.key];
   // Bind to the actual media instance. Replacing a video with the same CSS class
   // otherwise leaves the scene renderer watching the detached, frozen element.
   const imageSource = encodeURIComponent(`image:${currentScene.image}`);
@@ -193,13 +206,14 @@ export default function Home() {
     ? youtubeId || customVideo ? undefined : `[data-glass-source="${videoSource}"]`
     : `[data-glass-source="${imageSource}"]`;
   const progress = Math.min(100, Math.max(0, (1 - remaining / (settings[mode] * 60)) * 100));
-  const playYoutube = (id: string) => { if (id === youtubeId && videoOn) youtubeRef.current?.play(); setYoutubeAutoplayMuted(false); setYoutubeNeedsSound(false); setYoutubeId(id); setCustomVideo(''); setVideoVolume(50); setVideoOn(true);  setYoutubeBlocked(false); setYoutubeQuality('Otomatik'); };
+  const qualityText = (quality: string) => quality === 'auto' || quality === 'default' ? c.quality.auto : quality === 'highres' ? c.quality.high : quality;
+  const playYoutube = (id: string) => { if (id === youtubeId && videoOn) youtubeRef.current?.play(); setYoutubeAutoplayMuted(false); setYoutubeNeedsSound(false); setYoutubeId(id); setCustomVideo(''); setVideoVolume(50); setVideoOn(true);  setYoutubeBlocked(false); setYoutubeQuality('auto'); };
   const saveVideo = () => {
     const id = parseYouTubeUrl(videoDraft);
-    if (!id) { setNotice('Listeye eklemek için geçerli bir YouTube bağlantısı gir.'); return; }
-    if (focusVideos.some(video => video.id === id) || savedVideos.includes(id)) { setNotice('Bu video zaten listende.'); return; }
+    if (!id) { setNotice(c.notices.invalidYouTube); return; }
+    if (focusVideos.some(video => video.id === id) || savedVideos.includes(id)) { setNotice(c.notices.duplicateVideo); return; }
     setSavedVideos(videos => [...videos, id]); setVideoDraft('');
-    setNotice('Video küçük resmiyle listene eklendi.');
+    setNotice(c.notices.videoSaved);
   };
   const applyVideo = (event: React.FormEvent) => {
     event.preventDefault();
@@ -209,55 +223,55 @@ export default function Home() {
       const url = new URL(videoDraft);
       if (url.protocol !== 'https:' || !/\.(mp4|webm)(?:$|[?#])/i.test(url.href)) throw new Error();
       setCustomVideo(url.href); setYoutubeId(''); setYoutubeBlocked(false); setVideoVolume(50);  setVideoOn(true);
-    } catch { setNotice('Bir YouTube bağlantısı veya doğrudan HTTPS .mp4 / .webm video adresi gir.'); }
+    } catch { setNotice(c.notices.invalidVideo); }
   };
 
   return <GlassScene ref={glassSceneRef} className="glass-scene" backdrop={backdropSelector} force={videoOn && !youtubeId && !customVideo}><main ref={mainRef} className={`space ${running ? 'is-running' : ''} ${youtubeControls ? 'youtube-controls-open' : ''}`}>
     <GlassEffects /><PopupBackdropExclusion />
     <img className="landscape" data-glass-source={imageSource} src={currentScene.image} crossOrigin="anonymous" onLoad={() => glassSceneRef.current?.invalidate()} alt="" />
-    {videoOn && customVideo && !youtubeId && <video key={videoSource} ref={videoRef} data-glass-source={videoSource} className="background-video" src={customVideo} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={effectiveVideoVolume === 0} onLoadedData={() => { glassSceneRef.current?.invalidate(); void videoRef.current?.play().catch(() => setYoutubeBlocked(true)); }} onError={() => {  setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
+    {videoOn && customVideo && !youtubeId && <video key={videoSource} ref={videoRef} data-glass-source={videoSource} className="background-video" src={customVideo} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={effectiveVideoVolume === 0} onLoadedData={() => { glassSceneRef.current?.invalidate(); void videoRef.current?.play().catch(() => setYoutubeBlocked(true)); }} onError={() => {  setVideoOn(false); setNotice(c.notices.videoFailed); }} />}
     {videoOn && youtubeId && <YouTubeBackground ref={youtubeRef} videoId={youtubeId} volume={effectiveVideoVolume} startMuted={youtubeAutoplayMuted} onSoundRequired={setYoutubeNeedsSound} onPlaying={() => setYoutubeBlocked(false)} onQuality={setYoutubeQuality} onBlocked={() => setYoutubeBlocked(true)} onError={message => { setNotice(message); setVideoOn(false); setYoutubeControls(false); }}/>}
-    {youtubeControls && <button className="youtube-return" onClick={() => setYoutubeControls(false)}><X size={18}/> Çalışma alanına dön</button>}
+    {youtubeControls && <button className="youtube-return" onClick={() => setYoutubeControls(false)}><X size={18}/> {c.scenes.returnToWorkspace}</button>}
     <div className="shade" /><div className="grain" />
     <header className="topbar">
-      <a className="wordmark" href="/" aria-label="void ana sayfa">void<span>®</span></a>
-      <div className="top-center"><span className="tiny-spark">✦</span> Kendine bir alan aç.</div>
+      <a className="wordmark" href="/" aria-label={c.header.home}>void<span>®</span></a>
+      <div className="top-center"><span className="tiny-spark">✦</span> {c.header.tagline}</div>
       <div className="top-actions"><span className="local-clock">{clock}</span><div className="stats-wrap" onMouseEnter={() => setStatsOpen(true)} onMouseLeave={() => setStatsOpen(false)}>
-        <button className={`icon-button glass ${statsOpen || panel === 'stats' ? 'selected' : ''}`} aria-label="Çalışma istatistikleri" aria-expanded={statsOpen || panel === 'stats'} onFocus={() => setStatsOpen(true)} onBlur={e => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget)) setStatsOpen(false); }} onClick={() => {setPanel(panel === 'stats' ? null : 'stats');setStatsOpen(false);}}><Info size={19}/></button>
-        {statsOpen && panel !== 'stats' && <div className="stats-pop glass" role="region" aria-label="Çalışma istatistikleri"><div className="stats-content"><span className="eyebrow">KÜÇÜK ADIMLAR, GÜZEL İLERLEME</span><h3>Senin ritmin</h3><div className="stat-main">{duration(stats.total)}<span>toplam odak süresi</span></div><div className="stat-bottom"><div><b>{Math.floor((stats.days[dayKey()] || 0) / 60)} dk</b><span>bugün</span></div><div><b>{stats.sessions}</b><span>tamamlanan seans</span></div></div><button className="activity-open text-action" onClick={() => {setPanel('stats');setStatsOpen(false);}}>Çalışma takvimini aç <ChevronRight size={15}/></button><p>Bu tarayıcıda, sadece sana özel.</p></div></div>}
-      </div><button className={`icon-button glass ${panel === 'settings' ? 'selected' : ''}`} aria-label="Sayaç ayarları" onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><Settings2 size={19}/></button></div>
+        <button className={`icon-button glass ${statsOpen || panel === 'stats' ? 'selected' : ''}`} aria-label={c.header.stats} aria-expanded={statsOpen || panel === 'stats'} onFocus={() => setStatsOpen(true)} onBlur={e => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget)) setStatsOpen(false); }} onClick={() => {setPanel(panel === 'stats' ? null : 'stats');setStatsOpen(false);}}><Info size={19}/></button>
+        {statsOpen && panel !== 'stats' && <div className="stats-pop glass" role="region" aria-label={c.header.stats}><div className="stats-content"><span className="eyebrow">{c.stats.eyebrow}</span><h3>{c.stats.title}</h3><div className="stat-main">{c.units.duration(stats.total)}<span>{c.stats.total}</span></div><div className="stat-bottom"><div><b>{Math.floor((stats.days[dayKey()] || 0) / 60)} {c.units.minutes}</b><span>{c.stats.today}</span></div><div><b>{stats.sessions}</b><span>{c.stats.sessions}</span></div></div><button className="activity-open text-action" onClick={() => {setPanel('stats');setStatsOpen(false);}}>{c.stats.open} <ChevronRight size={15}/></button><p>{c.stats.note}</p></div></div>}
+      </div><button className={`icon-button glass ${panel === 'settings' ? 'selected' : ''}`} aria-label={c.header.settings} onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><Settings2 size={19}/></button></div>
     </header>
 
-    <section className="focus-area" aria-label="Pomodoro sayacı">
-      <div className="session-label"><span className={running ? 'live-dot' : 'quiet-dot'} />{running ? mode === 'focus' ? 'ŞİMDİ SADECE BU ANA ODAKLAN' : 'BİRAZ NEFES AL' : 'ACELE ETME. SADECE BAŞLA.'}</div>
-      <div className="mode-tabs glass" role="tablist" aria-label="Seans türü">{([['focus','Odaklan'],['short','Kısa mola'],['long','Uzun mola']] as [Mode,string][]).map(([id,label]) => <button key={id} role="tab" aria-selected={mode === id} className={mode === id ? 'active' : ''} onClick={() => selectMode(id)}>{label}</button>)}</div>
-      <h1 className="timer" aria-label={`Kalan süre ${formatTime(remaining)}`}><span>{formatTime(remaining).split(':')[0]}</span><span className="colon">:</span><span>{formatTime(remaining).split(':')[1]}</span></h1>
-      <div className="timer-caption">{mode === 'focus' ? 'Bir seferde, bir küçük adım.' : 'Dinlenmek de yolun bir parçası.'}</div>
-      <div className="timer-actions"><button className="round-button glass" aria-label="Sayacı sıfırla" onClick={() => { setRunning(false); setMode('focus'); setRemaining(settings.focus * 60); setCycleSessions(0); }}><RotateCcw size={19}/></button><button className="start-button" onClick={toggleTimer}>{running ? <Pause size={18} fill="currentColor"/> : <Play size={18} fill="currentColor"/>}{running ? 'Duraklat' : remaining === settings[mode]*60 ? mode === 'focus' ? 'Odaklanmaya başla' : 'Molayı başlat' : remaining === 0 ? 'Yeniden başla' : 'Devam et'}</button><button className="round-button glass" aria-label="Sonraki seansa geç" onClick={() => selectMode(mode === 'focus' ? ((cycleSessions > 0 && cycleSessions % 4 === 0) ? 'long' : 'short') : 'focus')}><SkipForward size={19}/></button></div>
-      <div className="session-progress" aria-label={`Bu döngüde ${cycleCompleted} / 4 blok tamamlandı`}><div className="session-dots glass" aria-hidden="true">{[0,1,2,3].map(i => <span className={i < cycleCompleted ? 'complete' : ''} key={i}/>)}</div><span>{cycleSession}. seans <span className="separator">/</span> {settings[mode]} dk {mode === 'focus' ? 'odak' : 'mola'}</span></div>
-      <div className="task-entry"><span>↳</span><input aria-label="Bu seansta neye odaklanacaksın?" placeholder="Bu seansta neye odaklanacaksın?" value={task} maxLength={120} onChange={e => setTask(e.target.value)}/></div>
+    <section className="focus-area" aria-label={c.timer.area}>
+      <div className="session-label"><span className={running ? 'live-dot' : 'quiet-dot'} />{running ? mode === 'focus' ? c.timer.runningFocus : c.timer.runningBreak : c.timer.idle}</div>
+      <div className="mode-tabs glass" role="tablist" aria-label={c.timer.modesAria}>{([['focus', c.timer.focus], ['short', c.timer.short], ['long', c.timer.long]] as [Mode,string][]).map(([id,label]) => <button key={id} role="tab" aria-selected={mode === id} className={mode === id ? 'active' : ''} onClick={() => selectMode(id)}>{label}</button>)}</div>
+      <h1 className="timer" aria-label={c.timer.remaining(formatTime(remaining))}><span>{formatTime(remaining).split(':')[0]}</span><span className="colon">:</span><span>{formatTime(remaining).split(':')[1]}</span></h1>
+      <div className="timer-caption">{mode === 'focus' ? c.timer.focusCaption : c.timer.breakCaption}</div>
+      <div className="timer-actions"><button className="round-button glass" aria-label={c.timer.reset} onClick={() => { setRunning(false); setMode('focus'); setRemaining(settings.focus * 60); setCycleSessions(0); }}><RotateCcw size={19}/></button><button className="start-button" onClick={toggleTimer}>{running ? <Pause size={18} fill="currentColor"/> : <Play size={18} fill="currentColor"/>}{running ? c.timer.pause : remaining === settings[mode]*60 ? mode === 'focus' ? c.timer.startFocus : c.timer.startBreak : remaining === 0 ? c.timer.restart : c.timer.resume}</button><button className="round-button glass" aria-label={c.timer.next} onClick={() => selectMode(mode === 'focus' ? ((cycleSessions > 0 && cycleSessions % 4 === 0) ? 'long' : 'short') : 'focus')}><SkipForward size={19}/></button></div>
+      <div className="session-progress" aria-label={c.timer.blocks(cycleCompleted)}><div className="session-dots glass" aria-hidden="true">{[0,1,2,3].map(i => <span className={i < cycleCompleted ? 'complete' : ''} key={i}/>)}</div><span>{c.timer.session(cycleSession, settings[mode], mode === 'focus' ? c.timer.focusKind : c.timer.breakKind)}</span></div>
+      <div className="task-entry"><span>↳</span><input aria-label={c.timer.task} placeholder={c.timer.task} value={task} maxLength={120} onChange={e => setTask(e.target.value)}/></div>
     </section>
 
-    {panel && <><button className="panel-dismiss" aria-label="Paneli kapat" onClick={() => setPanel(null)}/><section className={`control-panel glass panel-${panel}`} role="dialog" aria-label={panel === 'stats' ? 'Çalışma takvimi' : panel === 'settings' ? 'Sayaç ayarları' : panel === 'sounds' ? 'Ortam sesleri' : 'Manzaralar'} onKeyDown={e => { if (e.key === 'Escape') setPanel(null); }}><div className="panel-content"><div className="panel-heading"><div><span className="eyebrow">{panel === 'stats' ? 'GÜN GÜN, KENDİ RİTMİNDE' : 'ALANINI KİŞİSELLEŞTİR'}</span><h2>{panel === 'stats' ? 'Biriken küçük adımlar.' : panel === 'sounds' ? 'Biraz atmosfer.' : panel === 'scenes' ? 'Nerede olmak istersin?' : 'Kendi ritmini bul.'}</h2></div><button className="icon-button" aria-label="Paneli kapat" onClick={() => setPanel(null)}><X size={20}/></button></div>
+    {panel && <><button className="panel-dismiss" aria-label={c.panels.close} onClick={() => setPanel(null)}/><section className={`control-panel glass panel-${panel}`} role="dialog" aria-label={panel === 'stats' ? c.panels.stats : panel === 'settings' ? c.panels.settings : panel === 'sounds' ? c.panels.sounds : c.panels.scenes} onKeyDown={e => { if (e.key === 'Escape') setPanel(null); }}><div className="panel-content"><div className="panel-heading"><div><span className="eyebrow">{panel === 'stats' ? c.panels.statsEyebrow : c.panels.personalize}</span><h2>{panel === 'stats' ? c.panels.statsTitle : panel === 'sounds' ? c.panels.soundsTitle : panel === 'scenes' ? c.panels.scenesTitle : c.panels.settingsTitle}</h2></div><button className="icon-button" aria-label={c.panels.close} onClick={() => setPanel(null)}><X size={20}/></button></div>
       {panel === 'stats' && <ActivityCalendar days={stats.days} total={stats.total} sessions={stats.sessions}/>}
-      {panel === 'sounds' && <><p className="panel-description">Gerçek doğa kayıtları ve tanımlı gürültü spektrumları.</p>{soundList.map(({id,name,detail,icon:Icon}) => <div className="sound-row" key={id}><button className={`sound-icon ${volumes[id] > 0 && !muted ? 'enabled' : ''}`} data-playback={soundStates[id] || 'idle'} aria-busy={soundStates[id] === 'loading'} aria-label={`${name} ${volumes[id] > 0 ? 'kapat' : 'aç'}`} aria-pressed={volumes[id] > 0 && !muted} onClick={async () => { await initAudio(); setMuted(false); setVolumes(v => ({ ...v, [id]: v[id] > 0 ? 0 : 35 })); }}><Icon size={21}/></button><div className="sound-name"><b>{name}</b><span>{soundStates[id] === 'loading' ? 'Kayıt yükleniyor…' : soundStates[id] === 'error' ? 'Yüklenemedi; kapatıp yeniden aç.' : detail}</span></div><input type="range" aria-label={`${name} ses seviyesi`} min="0" max="100" value={volumes[id]} onChange={async e => { const value = Number(e.target.value); await initAudio(); setMuted(false); setVolumes(v => ({...v,[id]:value})); }}/><span className="volume-value">{volumes[id]}%</span></div>)}<details className="audio-details"><summary>Sesler ve araştırma</summary><p>Doğa sesleri Blanket arşivindeki gerçek kayıtlardır. Pembe gürültü yaklaşık 1/f, beyaz gürültü düz güç spektrumuna sahiptir; tek bir “odak frekansı” yoktur. Gürültünün dikkat üzerindeki etkisi kişiye göre değişir; herkeste fayda gösterilmemiştir.</p><a href="https://pubmed.ncbi.nlm.nih.gov/38428577/" target="_blank" rel="noreferrer">Araştırmayı oku</a><a href="/audio/credits.html" target="_blank" rel="noreferrer">Kayıtlar, kaynaklar ve lisanslar</a></details><div className="panel-footnote"><AudioLines size={14}/> Gerçek kayıtlar · istediğin gibi karıştır.</div></>}
-      {panel === 'settings' && <><p className="panel-description">Daha iyi çalışmak için sana iyi gelen süreyi seç.</p><div className="duration-fields">{([['focus','Odaklan'],['short','Kısa mola'],['long','Uzun mola']] as [Mode,string][]).map(([id,label]) => <label key={id}>{label}<div><input type="number" min="1" max="180" value={settings[id]} onChange={e => { const value = Math.min(180,Math.max(1,Number(e.target.value)||1)); setSettings(s => ({...s,[id]:value})); if (mode === id) { setRunning(false); setRemaining(value*60); } }}/><span>dk</span></div></label>)}</div><div className="setting-row"><div><b>Başlarken tam ekran</b><p>Odak seansında dünyayı biraz sessize al.</p></div><button className={`switch ${settings.autoFullscreen ? 'on' : ''}`} role="switch" aria-checked={settings.autoFullscreen} aria-label="Başlarken otomatik tam ekran" onClick={() => setSettings(s => ({...s,autoFullscreen:!s.autoFullscreen}))}><span/></button></div><div className="keyboard-hints"><span><kbd>space</kbd> başlat / duraklat</span><span><kbd>F</kbd> tam ekran</span></div><p className="panel-footnote">Tercihlerin ve istatistiklerin bu tarayıcıda saklanır.</p></>}
+      {panel === 'sounds' && <><p className="panel-description">{c.sounds.description}</p>{soundList.map(({id,name,detail,icon:Icon}) => { const soundName = name[language]; return <div className="sound-row" key={id}><button className={`sound-icon ${volumes[id] > 0 && !muted ? 'enabled' : ''}`} data-playback={soundStates[id] || 'idle'} aria-busy={soundStates[id] === 'loading'} aria-label={c.sounds.toggle(soundName, volumes[id] > 0 && !muted)} aria-pressed={volumes[id] > 0 && !muted} onClick={async () => { await initAudio(); setMuted(false); setVolumes(v => ({ ...v, [id]: v[id] > 0 ? 0 : 35 })); }}><Icon size={21}/></button><div className="sound-name"><b>{soundName}</b><span>{soundStates[id] === 'loading' ? c.sounds.loading : soundStates[id] === 'error' ? c.sounds.error : detail[language]}</span></div><input type="range" aria-label={c.sounds.volume(soundName)} min="0" max="100" value={volumes[id]} onChange={async e => { const value = Number(e.target.value); await initAudio(); setMuted(false); setVolumes(v => ({...v,[id]:value})); }}/><span className="volume-value">{volumes[id]}%</span></div>; })}<details className="audio-details"><summary>{c.sounds.details}</summary><p>{c.sounds.detailsText}</p><a href="https://pubmed.ncbi.nlm.nih.gov/38428577/" target="_blank" rel="noreferrer">{c.sounds.research}</a><a href="/audio/credits.html" target="_blank" rel="noreferrer">{c.sounds.credits}</a></details><div className="panel-footnote"><AudioLines size={14}/> {c.sounds.footnote}</div></>}
+      {panel === 'settings' && <><p className="panel-description">{c.settings.description}</p><div className="duration-fields">{([['focus',c.settings.focus],['short',c.settings.short],['long',c.settings.long]] as [Mode,string][]).map(([id,label]) => <label key={id}>{label}<div><input type="number" min="1" max="180" value={settings[id]} onChange={e => { const value = Math.min(180,Math.max(1,Number(e.target.value)||1)); setSettings(s => ({...s,[id]:value})); if (mode === id) { setRunning(false); setRemaining(value*60); } }}/><span>{c.units.minutes}</span></div></label>)}</div><div className="setting-row language-row"><div><b>{c.language.label}</b><p>{c.language.description}</p></div><div className="language-switch" role="group" aria-label={c.language.aria}>{languages.map(item => <button type="button" key={item.id} lang={item.id} className={language === item.id ? 'active' : ''} aria-pressed={language === item.id} onClick={() => setLanguage(item.id)}>{item.label}</button>)}</div></div><div className="setting-row"><div><b>{c.settings.fullscreen}</b><p>{c.settings.fullscreenDescription}</p></div><button className={`switch ${settings.autoFullscreen ? 'on' : ''}`} role="switch" aria-checked={settings.autoFullscreen} aria-label={c.settings.fullscreenAria} onClick={() => setSettings(s => ({...s,autoFullscreen:!s.autoFullscreen}))}><span/></button></div><div className="keyboard-hints"><span><kbd>space</kbd> {c.settings.keyboardStart}</span><span><kbd>F</kbd> {c.settings.keyboardFullscreen}</span></div><p className="panel-footnote">{c.settings.footnote}</p></>}
       {panel === 'scenes' && <>
-        <div className="scene-grid">{scenes.map((s,i) => <button key={s.name} className={`scene-card ${scene === i && !youtubeId ? 'chosen' : ''}`} onClick={() => {setScene(i);setCustomVideo('');setVideoOn(false);setYoutubeId('');setYoutubeControls(false);}}><img src={s.image.replace('w=2560','w=480')} alt=""/><span>{s.name}</span>{scene === i && !youtubeId && <Check size={16}/>}</button>)}</div>
-        <div className="video-library-heading"><Youtube size={17}/><span>Bir manzaraya yerleş</span><small>YouTube · odak videoları</small></div>
+        <div className="scene-grid">{scenes.map((s,i) => { const sceneCopy = c.scenes[s.key]; return <button key={s.key} className={`scene-card ${scene === i && !youtubeId ? 'chosen' : ''}`} onClick={() => {setScene(i);setCustomVideo('');setVideoOn(false);setYoutubeId('');setYoutubeControls(false);}}><img src={s.image.replace('w=2560','w=480')} alt=""/><span>{sceneCopy.name}</span>{scene === i && !youtubeId && <Check size={16}/>}</button>; })}</div>
+        <div className="video-library-heading"><Youtube size={17}/><span>{c.scenes.videoHeading}</span><small>{c.scenes.videoSubheading}</small></div>
         <div className="youtube-presets">{focusVideos.map(video => <button key={video.id} className={youtubeId === video.id ? 'chosen' : ''} onClick={() => playYoutube(video.id)}><img src={`https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`} alt="" loading="lazy"/><span><VideoTitle id={video.id} fallback={video.name}/></span>{youtubeId === video.id ? <Check size={16}/> : <Play size={16}/>}</button>)}</div>
-        {savedVideos.length > 0 && <div className="youtube-presets saved-videos" aria-label="Kaydettiğin videolar">{savedVideos.map(id => <div className="saved-video" key={id}><button className={youtubeId === id ? 'chosen' : ''} onClick={() => playYoutube(id)}><img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy"/><span><VideoTitle id={id}/></span>{youtubeId === id ? <Check size={16}/> : <Play size={16}/>}</button><button className="saved-video-remove" aria-label={`Kaydedilen videoyu kaldır ${id}`} onClick={() => setSavedVideos(videos => videos.filter(video => video !== id))}><X size={15}/></button></div>)}</div>}
-        <form className="custom-video" onSubmit={applyVideo}><input type="url" aria-label="Kendi video bağlantın" placeholder="YouTube veya .mp4 / .webm bağlantısı" value={videoDraft} onChange={e=>setVideoDraft(e.target.value)} required/><button aria-label="Videoyu uygula"><ChevronRight size={20}/></button><button type="button" aria-label="YouTube videosunu listeye ekle" title="Listeye ekle" onClick={saveVideo}><Plus size={20}/></button></form>
-        {(youtubeId || customVideo) && <div className="video-volume"><button className="icon-button" aria-label={videoVolume ? 'Video sesini kapat' : 'Video sesini aç'} onClick={() => setVideoVolume(v=>v ? 0 : 40)}>{videoVolume ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button><span>Video sesi</span><input aria-label="Video ses seviyesi" type="range" min="0" max="100" value={videoVolume} onChange={e=>setVideoVolume(Number(e.target.value))}/><span>{videoVolume}%</span></div>}
-        {youtubeId && <div className="youtube-quality"><span>Kalite: {youtubeQuality}</span><button className="text-action" onClick={() => {if (!videoOn) setVideoVolume(50);setVideoOn(true);setYoutubeControls(true);setPanel(null);}}>YouTube kalite ve oynatma kontrolleri</button></div>}
-        <p className="panel-footnote">{youtubeId ? 'YouTube kaliteyi bağlantına ve ekranına göre seçer. Kaliteyi oynatıcının dişli simgesinden değiştirebilirsin.' : 'YouTube veya kendi videonla alanını kişiselleştir.'}</p>
+        {savedVideos.length > 0 && <div className="youtube-presets saved-videos" aria-label={c.scenes.savedVideos}>{savedVideos.map(id => <div className="saved-video" key={id}><button className={youtubeId === id ? 'chosen' : ''} onClick={() => playYoutube(id)}><img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy"/><span><VideoTitle id={id}/></span>{youtubeId === id ? <Check size={16}/> : <Play size={16}/>}</button><button className="saved-video-remove" aria-label={c.scenes.removeSaved(id)} onClick={() => setSavedVideos(videos => videos.filter(video => video !== id))}><X size={15}/></button></div>)}</div>}
+        <form className="custom-video" onSubmit={applyVideo}><input type="url" aria-label={c.scenes.customVideoAria} placeholder={c.scenes.customVideoPlaceholder} value={videoDraft} onChange={e=>setVideoDraft(e.target.value)} required/><button aria-label={c.scenes.apply}><ChevronRight size={20}/></button><button type="button" aria-label={c.scenes.addToList} title={c.scenes.addToListTitle} onClick={saveVideo}><Plus size={20}/></button></form>
+        {(youtubeId || customVideo) && <div className="video-volume"><button className="icon-button" aria-label={videoVolume ? c.scenes.muteVideo : c.scenes.unmuteVideo} onClick={() => setVideoVolume(v=>v ? 0 : 40)}>{videoVolume ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button><span>{c.scenes.videoSound}</span><input aria-label={c.scenes.videoVolume} type="range" min="0" max="100" value={videoVolume} onChange={e=>setVideoVolume(Number(e.target.value))}/><span>{videoVolume}%</span></div>}
+        {youtubeId && <div className="youtube-quality"><span>{c.scenes.quality(qualityText(youtubeQuality))}</span><button className="text-action" onClick={() => {if (!videoOn) setVideoVolume(50);setVideoOn(true);setYoutubeControls(true);setPanel(null);}}>{c.scenes.controls}</button></div>}
+        <p className="panel-footnote">{youtubeId ? c.scenes.footnoteYoutube : c.scenes.footnoteCustom}</p>
       </>}
     </div></section></>}
 
-    <footer className="bottom-area"><div className="scene-caption"><span className="scene-marker"><currentScene.icon size={18}/></span><div><span className="eyebrow">{currentScene.tag}</span><button onClick={()=>setPanel(panel==='scenes'?null:'scenes')}>{currentScene.name}<ChevronRight size={14}/></button></div></div><nav className="dock glass" aria-label="Alan kontrolleri"><button className={panel === 'scenes' ? 'selected' : ''} onClick={() => setPanel(panel === 'scenes' ? null : 'scenes')}><Mountain size={20}/><span>Manzaralar</span></button><span className="dock-divider"/><button className={panel === 'sounds' ? 'selected' : ''} onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}><AudioLines size={20}/><span>Ortam sesleri</span>{activeSounds > 0 && !muted && <span className="sound-count">{activeSounds}</span>}</button><SoundPopover open={soundOpen} onOpenChange={open => {setSoundOpen(open); if (open) {setPanel(null);setStatsOpen(false);}}} container={mainRef} preferences={soundPreferences} onPreferences={setSoundPreferences} videoVolume={videoVolume} onVideoVolume={setVideoVolume} volumes={volumes} onVolumes={setVolumes} ambientMuted={muted} onAmbientMuted={setMuted} onPreview={cue => {void playCue(cue);}}/><span className="dock-divider"/><button className="dock-icon" aria-label={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={20}/> : <Expand size={20}/>}</button></nav><SupportPopover open={supportOpen} onOpenChange={open => {setSupportOpen(open); if (open) {setPanel(null);setStatsOpen(false);setSoundOpen(false);}}} container={mainRef}/></footer>
+    <footer className="bottom-area"><div className="scene-caption"><span className="scene-marker"><currentScene.icon size={18}/></span><div><span className="eyebrow">{currentSceneCopy.tag}</span><button onClick={()=>setPanel(panel==='scenes'?null:'scenes')}>{currentSceneCopy.name}<ChevronRight size={14}/></button></div></div><nav className="dock glass" aria-label={c.footer.controls}><button className={panel === 'scenes' ? 'selected' : ''} onClick={() => setPanel(panel === 'scenes' ? null : 'scenes')}><Mountain size={20}/><span>{c.footer.scenes}</span></button><span className="dock-divider"/><button className={panel === 'sounds' ? 'selected' : ''} onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}><AudioLines size={20}/><span>{c.footer.sounds}</span>{activeSounds > 0 && !muted && <span className="sound-count">{activeSounds}</span>}</button><SoundPopover open={soundOpen} onOpenChange={open => {setSoundOpen(open); if (open) {setPanel(null);setStatsOpen(false);}}} container={mainRef} preferences={soundPreferences} onPreferences={setSoundPreferences} videoVolume={videoVolume} onVideoVolume={setVideoVolume} volumes={volumes} onVolumes={setVolumes} ambientMuted={muted} onAmbientMuted={setMuted} onPreview={cue => {void playCue(cue);}}/><span className="dock-divider"/><button className="dock-icon" aria-label={fullscreen ? c.footer.exitFullscreen : c.footer.fullscreen} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={20}/> : <Expand size={20}/>}</button></nav><SupportPopover open={supportOpen} onOpenChange={open => {setSupportOpen(open); if (open) {setPanel(null);setStatsOpen(false);setSoundOpen(false);}}} container={mainRef}/></footer>
     <div className="bottom-progress" style={{width:`${progress}%`}}/>
-    {youtubeNeedsSound && videoOn && youtubeId && !youtubeBlocked && <button className="youtube-start" onClick={() => youtubeRef.current?.play()}><Volume2 size={18}/> Video sesini aç</button>}
-    {youtubeBlocked && videoOn && <button className="youtube-start" onClick={() => {if (youtubeId) youtubeRef.current?.play(); else void videoRef.current?.play().catch(() => setYoutubeBlocked(true));setYoutubeBlocked(false);}}><Play size={18}/> {youtubeId ? 'YouTube videosunu başlat' : 'Videoyu başlat'}</button>}
-    {notice && <div className="toast" role="status"><Leaf size={18}/>{notice}<button aria-label="Bildirimi kapat" onClick={()=>setNotice('')}><X size={16}/></button></div>}
+    {youtubeNeedsSound && videoOn && youtubeId && !youtubeBlocked && <button className="youtube-start" onClick={() => youtubeRef.current?.play()}><Volume2 size={18}/> {c.youtube.startSound}</button>}
+    {youtubeBlocked && videoOn && <button className="youtube-start" onClick={() => {if (youtubeId) youtubeRef.current?.play(); else void videoRef.current?.play().catch(() => setYoutubeBlocked(true));setYoutubeBlocked(false);}}><Play size={18}/> {youtubeId ? c.youtube.startYoutube : c.youtube.startVideo}</button>}
+    {notice && <div className="toast" role="status"><Leaf size={18}/>{notice}<button aria-label={c.notices.toastClose} onClick={()=>setNotice('')}><X size={16}/></button></div>}
   </main></GlassScene>;
 }

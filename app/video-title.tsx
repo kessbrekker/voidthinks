@@ -1,13 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useLanguage } from './i18n';
 
 /** Public oEmbed metadata needs no API key. Cache it separately from saved IDs. */
-export default function VideoTitle({ id, fallback = 'YouTube videosu' }: { id: string; fallback?: string }) {
-  const [title, setTitle] = useState(fallback);
+export default function VideoTitle({ id, fallback }: { id: string; fallback?: string }) {
+  const { c } = useLanguage();
+  const defaultTitle = fallback || c.video.fallback;
+  const [title, setTitle] = useState('');
   const [details, setDetails] = useState<{author?: string; duration?: number; live?: boolean; maxQuality?: string} | null>(null);
   const viewport = useRef<HTMLElement>(null);
   const text = useRef<HTMLSpanElement>(null);
+  const label = title || defaultTitle;
 
   useEffect(() => {
     const key = `void.youtube-metadata.v5.${id}`;
@@ -41,18 +45,18 @@ export default function VideoTitle({ id, fallback = 'YouTube videosu' }: { id: s
   }, [id]);
 
   useEffect(() => {
-    const box = viewport.current, label = text.current;
-    if (!box || !label) return;
+    const box = viewport.current, textElement = text.current;
+    if (!box || !textElement) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let animation: Animation | undefined;
     let visible = false;
     const update = () => {
       animation?.cancel(); animation = undefined;
-      const distance = label.scrollWidth - box.clientWidth;
+      const distance = textElement.scrollWidth - box.clientWidth;
       if (distance <= 2 || reduced.matches) return;
       // Constant reading speed, with pauses at both ends. Only the text moves.
       const duration = Math.max(8000, distance / 24 * 1000 + 3000);
-      animation = label.animate([
+      animation = textElement.animate([
         { transform: 'translateX(0)', offset: 0 },
         { transform: 'translateX(0)', offset: .15 },
         { transform: `translateX(-${distance}px)`, offset: .85 },
@@ -61,7 +65,7 @@ export default function VideoTitle({ id, fallback = 'YouTube videosu' }: { id: s
       if (!visible) animation.pause();
     };
     const resize = new ResizeObserver(update);
-    resize.observe(box); resize.observe(label);
+    resize.observe(box); resize.observe(textElement);
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       if (visible) animation?.play(); else animation?.pause();
@@ -70,10 +74,10 @@ export default function VideoTitle({ id, fallback = 'YouTube videosu' }: { id: s
     reduced.addEventListener('change', update);
     update();
     return () => { animation?.cancel(); resize.disconnect(); intersection.disconnect(); reduced.removeEventListener('change', update); };
-  }, [title]);
+  }, [label]);
 
   const seconds = Math.floor(details?.duration || 0);
   const length = seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  const description = details ? [details.author || 'Kanal bilgisi yok', details.maxQuality, details.live ? 'Canlı' : seconds ? length : 'Süre bilgisi yok'].filter(Boolean).join(' · ') : 'Bilgiler yükleniyor…';
-  return <><b ref={viewport} className="video-title" title={title}><span ref={text}>{title}</span></b><small className="video-metadata" title={description}>{description}</small></>;
+  const description = details ? [details.author || c.video.noChannel, details.maxQuality, details.live ? c.video.live : seconds ? length : c.video.noDuration].filter(Boolean).join(' · ') : c.video.loading;
+  return <><b ref={viewport} className="video-title" title={label}><span ref={text}>{label}</span></b><small className="video-metadata" title={description}>{description}</small></>;
 }
