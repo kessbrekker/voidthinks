@@ -22,7 +22,7 @@ export default function SupportPopover({ open, onOpenChange, container }: Props)
               <p>Ismarladığın bir papatya çayı, benim için küçük bir jestten çok daha fazlası. Harcadığım zamana, emeğe ve bu projenin devamına <strong>gerçek bir destek.</strong> İmkânın varsa desteğin çok, çok kıymetli.</p>
               <p className="support-thanks">Burada olman da güzel. İyi ki varsın. <span aria-hidden="true">🍵</span></p>
               <div className="support-socials"><a href="https://github.com/kessbrekker" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://instagram.com/schumisaid" target="_blank" rel="noopener noreferrer">Instagram ↗</a></div>
-              <a className="support-source" href="https://github.com/kessbrekker/voidthinks" target="_blank" rel="noopener noreferrer"><Code2 size={16}/><span>Open Source</span><span aria-hidden="true">↗</span></a>
+              <a className="support-source" href="https://github.com/kessbrekker/voidthinks" target="_blank" rel="noopener noreferrer"><Code2 size={16}/><span>Open Source <span className="source-version">· version-{process.env.NEXT_PUBLIC_APP_VERSION}</span></span><span aria-hidden="true">↗</span></a>
             </div>
           </Popover.Popup>
         </Popover.Positioner>

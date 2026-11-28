@@ -104,3 +104,5 @@ button.glass[data-glass-engine]:hover{background:rgba(255,255,255,.045)}
 .support-socials a{flex:1}.support-source{margin-top:9px;color:#e5edcd;border-color:#d3e4ae30;background:#d3e4ae0a}.support-source>span:last-child{margin-left:auto}.support-source>span:first-of-type{flex:1}
 @media(hover:hover) and (pointer:fine){.support-socials a:hover,.support-source:hover{background:#ffffff12}}
 @media(max-width:700px){.support-group{height:34px}.support-info{width:34px;border-radius:10px}.support-content{padding:10px 12px 12px}.support-content h2{font-size:22px}}
+
+.source-version{font-size:10px;font-weight:400;color:#ffffff85;font-variant-numeric:tabular-nums;white-space:nowrap}

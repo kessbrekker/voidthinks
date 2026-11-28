@@ -68,3 +68,7 @@ Alt paneldeki hoparlör düğmesi Base UI popover ses mikserini açar. Ana ses, 
 Son seçilen YouTube veya doğrudan video kaynağı ve ses seviyesi yerel depolamada tutulur; yenilemede aynı arka plan geri yüklenir. Tarayıcı otomatik oynatmayı engellerse başlat düğmesi gösterilir.
 
 YouTube, bazı Cloudflare isteklerinde oynatıcı meta verisini kısıtlar. Bu durumda bilgiler tahmin edilmez; eksik yanıtlar 30 saniye sonra yeniden denenebilir. Tüm herkese açık videolarda süreyi daha güvenilir almak için Worker üzerinde `YOUTUBE_API_KEY` secret desteği vardır (YouTube Data API v3). API anahtarı yalnızca sunucu istek başlığında kullanılır; istemciye gönderilmez. Kesin maksimum kalite API tarafından sağlanmaz; yalnızca oynatıcı yanıtındaki mevcut kalite listesinde bulunursa gösterilir.
+
+## Sürüm bilgisi
+
+Destek popoverındaki Open Source bağlantısı `version-<commit>` biçiminde derlemenin Git commit kimliğinin ilk 8 karakterini gösterir. Bilgi derleme sırasında yerleştirilir; tarayıcıdan GitHub isteği yapılmaz. Her uygulama güncellemesinde önce değişiklikler commitlenmeli, ardından `npm run build` çalıştırılarak bu commitin sürümüyle dağıtım yapılmalıdır. CI ortamında `CF_PAGES_COMMIT_SHA` veya `GITHUB_SHA` kullanılır; Git bulunmayan kaynak arşivlerinde benzersiz bir derleme kimliği üretilir.
