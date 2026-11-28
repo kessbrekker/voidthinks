@@ -52,6 +52,21 @@ export default forwardRef<YouTubeController, Props>(function YouTubeBackground(p
   const player = useRef<YT.Player | null>(null);
   const latest = useRef(props); latest.current = props;
   const playerReady = useRef(false);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    // Size the player viewport as a centered 16:9 cover, not a stretched iframe.
+    // ResizeObserver also handles split windows, fullscreen and orientation changes.
+    const cover = () => {
+      const width = Math.max(element.clientWidth, element.clientHeight * 16 / 9) + 2;
+      element.style.setProperty('--youtube-cover-width', `${width}px`);
+      element.style.setProperty('--youtube-cover-height', `${width * 9 / 16}px`);
+    };
+    cover();
+    const observer = new ResizeObserver(cover);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const applyVolume = () => {
     if (!playerReady.current || !player.current) return;
     const volume = latest.current.volume;

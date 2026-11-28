@@ -14,6 +14,13 @@ export default function GlassEffects() {
       const root = document.querySelector('main.space');
       if (!root) return;
       const surfaces = new Map<HTMLElement, GlassSurface>();
+      const animations = new Set<Animation>();
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      let keyboardInput = false;
+      const keyboard = () => { keyboardInput = true; };
+      const pointer = () => { keyboardInput = false; };
+      document.addEventListener('keydown', keyboard, true);
+      document.addEventListener('pointerdown', pointer, true);
       const transparency = matchMedia('(prefers-reduced-transparency: reduce)');
       const contrast = matchMedia('(prefers-contrast: more)');
       const forcedColors = matchMedia('(forced-colors: active)');
@@ -37,7 +44,7 @@ export default function GlassEffects() {
           }
           const panel = element.matches('.control-panel, .stats-pop');
           const circular = element.matches('.round-button, .icon-button');
-          surfaces.set(element, glass(element, {
+          const surface = glass(element, {
             material: panel ? 'regular' : 'clear',
             appearance: 'dark',
             radius,
@@ -51,7 +58,25 @@ export default function GlassEffects() {
             // A neutral fill lets the current video's warm/cool colors through.
             fill: panel ? 'rgba(12, 13, 15, .38)' : 'rgba(12, 13, 15, .08)',
             shadow: panel ? '0 20px 60px rgba(0,0,0,.24)' : '0 6px 24px rgba(0,0,0,.14)',
-          }));
+          });
+          surfaces.set(element, surface);
+          if (panel && !reducedMotion.matches && !keyboardInput) {
+            const content = element.querySelector<HTMLElement>(':scope > .panel-content, :scope > .stats-content');
+            const layers = [...surface.fx.querySelectorAll<HTMLElement>(':scope > gl-l'), ...(content ? [content] : [])];
+            const start = document.timeline.currentTime;
+            layers.forEach(layer => {
+              const opacity = Number(getComputedStyle(layer).opacity);
+              if (!opacity) return;
+              // Fade each optical layer, never its host. Host opacity creates a
+              // backdrop root and makes the blur snap in only at the final frame.
+              const animation = layer.animate([{ opacity: 0 }, { opacity }], {
+                duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+              });
+              if (start !== null) animation.startTime = start;
+              animations.add(animation);
+              animation.onfinish = animation.oncancel = () => { animations.delete(animation); };
+            });
+          }
         });
       };
 
@@ -67,6 +92,10 @@ export default function GlassEffects() {
       [transparency, contrast, forcedColors].forEach(query => query.addEventListener('change', sync));
       disconnect = () => {
         observer.disconnect();
+        document.removeEventListener('keydown', keyboard, true);
+        document.removeEventListener('pointerdown', pointer, true);
+        animations.forEach(animation => animation.cancel());
+        animations.clear();
         window.removeEventListener('resize', sync);
         [transparency, contrast, forcedColors].forEach(query => query.removeEventListener('change', sync));
         surfaces.forEach(surface => surface.destroy());

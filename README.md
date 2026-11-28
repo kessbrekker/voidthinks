@@ -23,6 +23,8 @@ Kendine bir alan aç. Minimal bir Pomodoro alanı; Next.js, React ve Cloudflare 
 
 Hazır MP4 videolarda cam, WebGL ile doğrudan oynatılan video karelerinden çizilir. Kaynak değiştiğinde sahne yeni video öğesine bağlanır. YouTube ve CORS izni bilinmeyen özel videolarda tarayıcının canlı arka plan filtresi kullanılır; eski manzara fotoğrafı cam kaynağı olarak kullanılmaz. Chromium canlı kırılmayı destekler; diğer tarayıcılarda bu kaynaklar canlı blur'a düşebilir. YouTube iframe kareleri JavaScript'e açılmadığı için WebGL ile kopyalanmaz. Panel içeriği cam yüzeyinden ayrı kaydırılır.
 
+Paneller açıkken arkadaki sayaç ve kontroller gizlenir; camın arkasında yalnızca canlı manzara/video kalır. Panel kapanınca düzen bozulmadan geri gelirler. YouTube arka planı pencerenin oranına göre merkezden `cover` biçiminde kırpılır, esnetilmez; oynatma kalitesi değiştirilmez. Kalite/oynatma kontrolleri açıldığında ise tüm oynatıcı görünür. Videolar açıldığında ses %50'ye ayarlanır; tarayıcı sesli otomatik oynatmayı engellerse başlat düğmesi gösterilir.
+
 ## Geliştirme
 
 Node.js 22 veya üzeri:
