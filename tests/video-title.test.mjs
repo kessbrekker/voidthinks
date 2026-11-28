@@ -1,11 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { readTitle } from '../worker.mjs';
+import worker, { readTitle, readPlayer, readMetadata } from '../worker.mjs';
 
 test('YouTube metadata and iframe-only responses provide readable titles', () => {
   assert.equal(readTitle({ title: 'Rain &amp; forest' }), 'Rain & forest');
   assert.equal(readTitle({ html: '<iframe title="lofi hip hop radio 📚 beats to relax/study to"></iframe>' }), 'lofi hip hop radio 📚 beats to relax/study to');
   assert.equal(readTitle({}), null);
+});
+
+test('extracts structured metadata without guessing missing qualities or live duration', () => {
+  const player = {
+    videoDetails: { title: 'Forest {stream} "4K"', author: 'Nature channel', lengthSeconds: '42600' },
+    streamingData: { adaptiveFormats: [{ qualityLabel: '720p' }, { qualityLabel: '2160p60' }, { qualityLabel: '1080p' }] },
+  };
+  assert.deepEqual(readPlayer(`<script>var ytInitialPlayerResponse = ${JSON.stringify(player)}; var other = {};</script>`), player);
+  assert.deepEqual(readMetadata({}, player), { title: 'Forest {stream} "4K"', author: 'Nature channel', duration: 42600, live: false, maxQuality: '2160p60' });
+  assert.deepEqual(readMetadata({ title: 'Rain', author_name: 'Rain channel' }, {}), { title: 'Rain', author: 'Rain channel', duration: null, live: false, maxQuality: null });
+  assert.equal(readMetadata({}, { ...player, videoDetails: { ...player.videoDetails, isLive: true } }).live, true);
 });
 
 test('only accepts video IDs and forwards assets without fetching metadata', async () => {

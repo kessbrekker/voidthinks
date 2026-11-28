@@ -5,29 +5,37 @@ import { useEffect, useRef, useState } from 'react';
 /** Public oEmbed metadata needs no API key. Cache it separately from saved IDs. */
 export default function VideoTitle({ id, fallback = 'YouTube videosu' }: { id: string; fallback?: string }) {
   const [title, setTitle] = useState(fallback);
+  const [details, setDetails] = useState<{author?: string; duration?: number; live?: boolean; maxQuality?: string} | null>(null);
   const viewport = useRef<HTMLElement>(null);
   const text = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const key = `void.youtube-title.${id}`;
+    const key = `void.youtube-metadata.v4.${id}`;
     try {
       const cached = JSON.parse(localStorage.getItem(key) || 'null');
       if (typeof cached?.title === 'string' && cached.title.trim() && cached.title.length <= 2048) {
-        setTitle(cached.title);
-        if (Date.now() - cached.at < 86400000) return;
+        setTitle(cached.title); setDetails(cached);
+        if (Date.now() - cached.at < 3600000) return;
       }
     } catch { /* Metadata still works without storage. */ }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     const origin = process.env.NODE_ENV === 'development' ? 'https://void.netherite.me' : '';
-    void fetch(`${origin}/api/youtube-title?id=${id}`, { signal: controller.signal })
+    void fetch(`${origin}/api/youtube-metadata?id=${id}&v=4`, { signal: controller.signal })
       .then(response => { if (!response.ok) throw new Error('Metadata unavailable'); return response.json(); })
       .then(data => {
         if (controller.signal.aborted || typeof data.title !== 'string' || !data.title.trim()) return;
         const value = data.title.trim().slice(0, 2048);
-        setTitle(value);
-        try { localStorage.setItem(key, JSON.stringify({ title: value, at: Date.now() })); } catch { /* Optional cache. */ }
-      }).catch(() => { /* Keep the cached title or readable fallback. */ })
+        const metadata = {
+          title: value,
+          author: typeof data.author === 'string' ? data.author.slice(0, 200) : undefined,
+          duration: Number.isFinite(data.duration) && data.duration > 0 ? data.duration : undefined,
+          live: data.live === true,
+          maxQuality: typeof data.maxQuality === 'string' && /^\d{3,4}p(?:\d{2,3})?$/.test(data.maxQuality) ? data.maxQuality : undefined,
+        };
+        setTitle(value); setDetails(metadata);
+        try { localStorage.setItem(key, JSON.stringify({ ...metadata, at: Date.now() })); } catch { /* Optional cache. */ }
+      }).catch(() => { if (!controller.signal.aborted) setDetails(previous => previous || {}); })
       .finally(() => clearTimeout(timeout));
     return () => { controller.abort(); clearTimeout(timeout); };
   }, [id]);
@@ -64,5 +72,8 @@ export default function VideoTitle({ id, fallback = 'YouTube videosu' }: { id: s
     return () => { animation?.cancel(); resize.disconnect(); intersection.disconnect(); reduced.removeEventListener('change', update); };
   }, [title]);
 
-  return <b ref={viewport} className="video-title" title={title}><span ref={text}>{title}</span></b>;
+  const seconds = Math.floor(details?.duration || 0);
+  const length = seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const description = details ? [details.author || 'Kanal bilgisi yok', details.maxQuality, details.live ? 'Canlı' : seconds ? length : 'Süre bilgisi yok'].filter(Boolean).join(' · ') : 'Bilgiler yükleniyor…';
+  return <><b ref={viewport} className="video-title" title={title}><span ref={text}>{title}</span></b><small className="video-metadata" title={description}>{description}</small></>;
 }
