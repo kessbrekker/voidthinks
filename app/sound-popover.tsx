@@ -2,7 +2,7 @@
 
 import { useId, useRef, type RefObject } from 'react';
 import { Popover } from '@base-ui/react/popover';
-import { AudioLines, Bell, MousePointer2, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { AudioLines, Bell, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { soundList } from './sound-catalog';
 import type { SoundCue, SoundPreferences } from './use-interface-sounds';
 
@@ -34,8 +34,6 @@ export default function SoundPopover(props: Props) {
             <VolumeRow label="Video" value={props.videoVolume} onChange={props.onVideoVolume}/>
             <VolumeRow label="Ortam sesleri" value={props.ambientMuted ? 0 : preferences.ambient} onChange={value => { set('ambient', value); props.onAmbientMuted(value === 0); }}/>
             <details className="mixer-individual"><summary>Ortam seslerini ayrı ayarla</summary>{soundList.map(sound => <VolumeRow key={sound.id} label={sound.name} value={props.volumes[sound.id] || 0} onChange={value => { props.onVolumes({ ...props.volumes, [sound.id]: value }); props.onAmbientMuted(false); }}/>)}</details>
-            <div className="mixer-section"><MousePointer2 size={14}/><span>Arayüz</span></div>
-            <VolumeRow label="Tıklama" value={preferences.click} onChange={value => set('click', value)} preview={() => props.onPreview('click')}/>
             <div className="mixer-section"><Bell size={14}/><span>Bildirimler</span></div>
             <VolumeRow label="Odak süresi bitişi" value={preferences.focusEnd} onChange={value => set('focusEnd', value)} preview={() => props.onPreview('focusEnd')}/>
             <VolumeRow label="Mola bitişi" value={preferences.breakEnd} onChange={value => set('breakEnd', value)} preview={() => props.onPreview('breakEnd')}/>

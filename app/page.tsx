@@ -32,6 +32,7 @@ export default function Home() {
   const [remaining, setRemaining] = useState(1500);
   const [running, setRunning] = useState(false);
   const [ready, setReady] = useState(false);
+  const [cycleSessions, setCycleSessions] = useState(0);
   const [stats, setStats] = useState<Stats>({ total: 0, sessions: 0, days: {} });
   const [panel, setPanel] = useState<'sounds' | 'scenes' | 'settings' | 'stats' | null>(null);
   const [scene, setScene] = useState(0);
@@ -66,8 +67,8 @@ export default function Home() {
   const effectiveVideoVolume = videoVolume * soundPreferences.master / 100;
   const modeRef = useRef(mode);
   modeRef.current = mode;
-  const completionRef = useRef({ settings, sessions: stats.sessions });
-  completionRef.current = { settings, sessions: stats.sessions };
+  const completionRef = useRef({ settings, sessions: cycleSessions });
+  completionRef.current = { settings, sessions: cycleSessions };
 
   useEffect(() => {
     try {
@@ -76,6 +77,7 @@ export default function Home() {
         const valid = { ...defaults, ...saved.settings };
         (['focus', 'short', 'long'] as Mode[]).forEach(k => valid[k] = Math.min(180, Math.max(1, Number(valid[k]) || defaults[k])));
         setSettings(valid); setRemaining(valid.focus * 60);
+        setCycleSessions(Number.isFinite(saved.cycleSessions) ? Math.max(0, Math.floor(saved.cycleSessions)) : Math.max(0, Math.floor(Number(saved.stats?.sessions) || 0)));
         if (saved.stats?.days && Number.isFinite(saved.stats.total)) setStats(saved.stats);
         setScene(Math.max(0, Math.min(2, Number(saved.scene) || 0)));
         setTask(typeof saved.task === 'string' ? saved.task : '');
@@ -96,8 +98,8 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (ready) try { localStorage.setItem('void.v1', JSON.stringify({ settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos })); } catch { /* Private mode can block storage. */ }
-  }, [settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, ready]);
+    if (ready) try { localStorage.setItem('void.v1', JSON.stringify({ settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, cycleSessions })); } catch { /* Private mode can block storage. */ }
+  }, [settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, cycleSessions, ready]);
 
   useEffect(() => {
     if (!running) return;
@@ -122,6 +124,7 @@ export default function Home() {
         setRunning(next.running); setMode(next.mode); setRemaining(next.remaining);
         void playCue(sessionMode === 'focus' ? 'focusEnd' : 'breakEnd');
         if (sessionMode === 'focus') {
+          setCycleSessions(next.sessions);
           setStats(s => ({ ...s, sessions: s.sessions + 1 }));
           setNotice(next.mode === 'long' ? 'Dört odak seansı tamamlandı. Uzun molan hazır; istediğinde başlat.' : 'Odak seansın tamamlandı. Kısa molan hazır; istediğinde başlat.');
         } else setNotice('Molan bitti. Hazır olduğunda yeniden başlayabilirsin.');
@@ -162,7 +165,7 @@ export default function Home() {
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [toggleTimer, toggleFullscreen]);
-  const cycleCompleted = mode === 'focus' ? stats.sessions % 4 : stats.sessions > 0 ? (stats.sessions - 1) % 4 + 1 : 0;
+  const cycleCompleted = mode === 'focus' ? cycleSessions % 4 : cycleSessions > 0 ? (cycleSessions - 1) % 4 + 1 : 0;
   const cycleSession = mode === 'focus' ? cycleCompleted + 1 : Math.max(1, cycleCompleted);
   const activeSounds = Object.values(volumes).filter(v => v > 0).length;
   const currentScene = scenes[scene];
@@ -196,7 +199,7 @@ export default function Home() {
     } catch { setNotice('Bir YouTube bağlantısı veya doğrudan HTTPS .mp4 / .webm video adresi gir.'); }
   };
 
-  return <GlassScene ref={glassSceneRef} className="glass-scene" backdrop={backdropSelector} force={videoOn && !youtubeId && !customVideo}><main ref={mainRef} onClickCapture={event => { const target = event.target as Element; if (target.closest('button,[role="tab"]') && !target.closest('[data-sound-preview]')) void playCue('click'); }} className={`space ${running ? 'is-running' : ''} ${youtubeControls ? 'youtube-controls-open' : ''}`}>
+  return <GlassScene ref={glassSceneRef} className="glass-scene" backdrop={backdropSelector} force={videoOn && !youtubeId && !customVideo}><main ref={mainRef} className={`space ${running ? 'is-running' : ''} ${youtubeControls ? 'youtube-controls-open' : ''}`}>
     <GlassEffects /><PopupBackdropExclusion />
     <img className="landscape" data-glass-source={imageSource} src={currentScene.image} crossOrigin="anonymous" onLoad={() => glassSceneRef.current?.invalidate()} alt="" />
     {videoOn && customVideo && !youtubeId && <video key={videoSource} ref={videoRef} data-glass-source={videoSource} className="background-video" src={customVideo} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={effectiveVideoVolume === 0} onLoadedData={() => glassSceneRef.current?.invalidate()} onError={() => {  setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
@@ -217,8 +220,8 @@ export default function Home() {
       <div className="mode-tabs glass" role="tablist" aria-label="Seans türü">{([['focus','Odaklan'],['short','Kısa mola'],['long','Uzun mola']] as [Mode,string][]).map(([id,label]) => <button key={id} role="tab" aria-selected={mode === id} className={mode === id ? 'active' : ''} onClick={() => selectMode(id)}>{label}</button>)}</div>
       <h1 className="timer" aria-label={`Kalan süre ${formatTime(remaining)}`}><span>{formatTime(remaining).split(':')[0]}</span><span className="colon">:</span><span>{formatTime(remaining).split(':')[1]}</span></h1>
       <div className="timer-caption">{mode === 'focus' ? 'Bir seferde, bir küçük adım.' : 'Dinlenmek de yolun bir parçası.'}</div>
-      <div className="timer-actions"><button className="round-button glass" aria-label="Sayacı sıfırla" onClick={() => { setRunning(false); setRemaining(settings[mode] * 60); }}><RotateCcw size={19}/></button><button className="start-button" onClick={toggleTimer}>{running ? <Pause size={18} fill="currentColor"/> : <Play size={18} fill="currentColor"/>}{running ? 'Duraklat' : remaining === settings[mode]*60 ? mode === 'focus' ? 'Odaklanmaya başla' : 'Molayı başlat' : remaining === 0 ? 'Yeniden başla' : 'Devam et'}</button><button className="round-button glass" aria-label="Sonraki seansa geç" onClick={() => selectMode(mode === 'focus' ? ((stats.sessions > 0 && stats.sessions % 4 === 0) ? 'long' : 'short') : 'focus')}><SkipForward size={19}/></button></div>
-      <div className="session-progress" aria-label={`${stats.sessions} seans tamamlandı`}><div className="session-dots">{[0,1,2,3].map(i => <span className={i < cycleCompleted ? 'complete' : ''} key={i}/>)}</div><span>{cycleSession}. seans <span className="separator">/</span> {settings[mode]} dk {mode === 'focus' ? 'odak' : 'mola'}</span></div>
+      <div className="timer-actions"><button className="round-button glass" aria-label="Sayacı sıfırla" onClick={() => { setRunning(false); setMode('focus'); setRemaining(settings.focus * 60); setCycleSessions(0); }}><RotateCcw size={19}/></button><button className="start-button" onClick={toggleTimer}>{running ? <Pause size={18} fill="currentColor"/> : <Play size={18} fill="currentColor"/>}{running ? 'Duraklat' : remaining === settings[mode]*60 ? mode === 'focus' ? 'Odaklanmaya başla' : 'Molayı başlat' : remaining === 0 ? 'Yeniden başla' : 'Devam et'}</button><button className="round-button glass" aria-label="Sonraki seansa geç" onClick={() => selectMode(mode === 'focus' ? ((cycleSessions > 0 && cycleSessions % 4 === 0) ? 'long' : 'short') : 'focus')}><SkipForward size={19}/></button></div>
+      <div className="session-progress" aria-label={`Bu döngüde ${cycleCompleted} / 4 blok tamamlandı`}><div className="session-dots glass" aria-hidden="true">{[0,1,2,3].map(i => <span className={i < cycleCompleted ? 'complete' : ''} key={i}/>)}</div><span>{cycleSession}. seans <span className="separator">/</span> {settings[mode]} dk {mode === 'focus' ? 'odak' : 'mola'}</span></div>
       <div className="task-entry"><span>↳</span><input aria-label="Bu seansta neye odaklanacaksın?" placeholder="Bu seansta neye odaklanacaksın?" value={task} maxLength={120} onChange={e => setTask(e.target.value)}/></div>
     </section>
 

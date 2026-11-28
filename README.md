@@ -63,4 +63,4 @@ Sayaç çevrimdışıyken çalışır. Önceden yüklenen ses kaydı sekme açı
 
 Tam ekran tarayıcı desteğine ve kullanıcı etkileşimine bağlıdır. Desteklenmeyen tarayıcılarda uygulama bilgi mesajı gösterir. Sayfa yenilendiğinde sayaç durur; toplam istatistikler saklanır. Sesler kullanıcı etkileşimi olmadan otomatik başlamaz.
 
-Alt paneldeki hoparlör düğmesi Base UI popover ses mikserini açar. Ana ses, video, ortam grubu ve altı ayrı ortam kaydı, arayüz tıklaması, odak ve mola bitiş bildirimleri ayrı ayarlanır. Bildirimlerin önizlemesi vardır; tercihler yerel depolamada saklanır.
+Alt paneldeki hoparlör düğmesi Base UI popover ses mikserini açar. Ana ses, video, ortam grubu ve altı ayrı ortam kaydı, odak ve mola bitiş bildirimleri ayrı ayarlanır. Bildirimlerin önizlemesi vardır; tercihler yerel depolamada saklanır.

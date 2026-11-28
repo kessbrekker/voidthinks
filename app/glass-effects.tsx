@@ -43,21 +43,22 @@ export default function GlassEffects() {
             return;
           }
           const panel = element.matches('.control-panel, .stats-pop, .sound-popover');
+          const compact = element.matches('.session-dots');
           const circular = element.matches('.round-button, .icon-button');
           const surface = glass(element, {
             material: panel ? 'regular' : 'clear',
             appearance: 'dark',
             radius,
             profile: 'convex',
-            refraction: circular ? 15 : panel ? 24 : 28,
-            bezel: circular ? 10 : 18,
-            blur: panel ? 8 : 4,
+            refraction: compact ? 8 : circular ? 15 : panel ? 24 : 28,
+            bezel: compact ? 5 : circular ? 10 : 18,
+            blur: compact ? 3 : panel ? 8 : 4,
             dispersion: .12,
-            specular: 1.3,
+            specular: compact ? .8 : 1.3,
             lightAngle: -125,
             // A neutral fill lets the current video's warm/cool colors through.
             fill: panel ? 'rgba(12, 13, 15, .38)' : 'rgba(12, 13, 15, .08)',
-            shadow: panel ? '0 20px 60px rgba(0,0,0,.24)' : '0 6px 24px rgba(0,0,0,.14)',
+            shadow: compact ? '0 2px 8px rgba(0,0,0,.08)' : panel ? '0 20px 60px rgba(0,0,0,.24)' : '0 6px 24px rgba(0,0,0,.14)',
           });
           surfaces.set(element, surface);
           if (panel && !reducedMotion.matches && !keyboardInput) {
