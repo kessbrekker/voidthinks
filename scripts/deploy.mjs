@@ -28,7 +28,7 @@ export async function deploy({ manifest, files }, request, accountId) {
   };
   const form = new FormData();
   form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-  form.append('worker.js', new Blob(['export default { fetch(request, env) { return env.ASSETS.fetch(request); } };'], { type: 'application/javascript+module' }), 'worker.js');
+  form.append('worker.js', new Blob([await readFile(new URL('../worker.mjs', import.meta.url), 'utf8')], { type: 'application/javascript+module' }), 'worker.js');
   const uploaded = await request({ method: 'PUT', path: `/accounts/${accountId}/workers/scripts/${name}`, body: form });
   return { success: uploaded.success, worker: uploaded.result.id, version: uploaded.result.deployment_id };
 }

@@ -38,9 +38,9 @@ export function parseYouTubeUrl(value: string): string | null {
 }
 
 export const focusVideos = [
-  { id: 'JI70V6UoC50', name: 'Orman deresi', detail: '4K · su ve orman · müziksiz' },
-  { id: 'DjhwVcvoQQY', name: 'Ormanda yağmur', detail: '4K · doğa kaydı · müziksiz' },
-  { id: 'w3j6dMm1-fU', name: 'Şömine ateşi', detail: 'Şömine başında sakin bir an' },
+  { id: 'JI70V6UoC50', name: '4K Clear Stream in Green Forest | Gentle River Sounds for Sleep & Relaxation | No Birds, No Music.', detail: '4K · su ve orman · müziksiz' },
+  { id: 'DjhwVcvoQQY', name: 'LIVE · Calm Rain in a Wet Forest | Real 4K, No Music', detail: '4K · doğa kaydı · müziksiz' },
+  { id: 'w3j6dMm1-fU', name: 'Real Wood Burning Fireplace 4K 🔥 Crackling Fire Sounds for Deep Sleep | No Ads', detail: 'Şömine başında sakin bir an' },
 ];
 
 export type YouTubeController = { play: () => void };
