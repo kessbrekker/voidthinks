@@ -11,7 +11,7 @@ import ActivityCalendar, { localDayKey } from './activity-calendar';
 import { emptyVolumes, soundList } from './sound-catalog';
 import { useAmbientAudio } from './use-ambient-audio';
 import YouTubeBackground, { focusVideos, parseYouTubeUrl, type YouTubeController } from './youtube-background';
-import { AudioLines, Check, ChevronRight, Expand, Info, Leaf, Minimize2, Mountain, Pause, Play, RotateCcw, Settings2, SkipForward, Sparkles, Volume2, VolumeX, Waves, X, Youtube } from 'lucide-react';
+import { AudioLines, Check, ChevronRight, Expand, Info, Leaf, Minimize2, Mountain, Pause, Play, Plus, RotateCcw, Settings2, SkipForward, Sparkles, Volume2, VolumeX, Waves, X, Youtube } from 'lucide-react';
 
 type Mode = 'focus' | 'short' | 'long';
 type Settings = { focus: number; short: number; long: number; autoFullscreen: boolean };
@@ -39,6 +39,7 @@ export default function Home() {
   const [videoVolume, setVideoVolume] = useState(0);
   const [customVideo, setCustomVideo] = useState('');
   const [videoDraft, setVideoDraft] = useState('');
+  const [savedVideos, setSavedVideos] = useState<string[]>([]);
   const [youtubeId, setYoutubeId] = useState('');
   const [youtubeControls, setYoutubeControls] = useState(false);
   const [youtubeBlocked, setYoutubeBlocked] = useState(false);
@@ -76,6 +77,7 @@ export default function Home() {
         if (saved.stats?.days && Number.isFinite(saved.stats.total)) setStats(saved.stats);
         setScene(Math.max(0, Math.min(2, Number(saved.scene) || 0)));
         setTask(typeof saved.task === 'string' ? saved.task : '');
+        if (Array.isArray(saved.savedVideos)) setSavedVideos([...new Set(saved.savedVideos.filter((id: unknown): id is string => typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id) && !focusVideos.some(video => video.id === id)))] as string[]);
         if (saved.volumes) setVolumes(Object.fromEntries(soundList.map(sound => [sound.id, Math.max(0, Math.min(100, Number(saved.volumes[sound.id]) || 0))])));
         if (saved.soundPreferences) setSoundPreferences(Object.fromEntries(Object.entries(defaultSoundPreferences).map(([key, value]) => [key, Number.isFinite(saved.soundPreferences[key]) ? Math.max(0, Math.min(100, saved.soundPreferences[key])) : value])) as SoundPreferences);
         if (Number.isFinite(saved.videoVolume)) setVideoVolume(Math.max(0, Math.min(100, saved.videoVolume)));
@@ -92,8 +94,8 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (ready) try { localStorage.setItem('void.v1', JSON.stringify({ settings, stats, scene, volumes, task, soundPreferences, videoVolume })); } catch { /* Private mode can block storage. */ }
-  }, [settings, stats, scene, volumes, task, soundPreferences, videoVolume, ready]);
+    if (ready) try { localStorage.setItem('void.v1', JSON.stringify({ settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos })); } catch { /* Private mode can block storage. */ }
+  }, [settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, ready]);
 
   useEffect(() => {
     if (!running) return;
@@ -170,6 +172,13 @@ export default function Home() {
     : `[data-glass-source="${imageSource}"]`;
   const progress = Math.min(100, Math.max(0, (1 - remaining / (settings[mode] * 60)) * 100));
   const playYoutube = (id: string) => { if (id === youtubeId && videoOn) youtubeRef.current?.play(); setYoutubeId(id); setCustomVideo(''); setVideoVolume(50); setVideoOn(true);  setYoutubeBlocked(false); setYoutubeQuality('Otomatik'); };
+  const saveVideo = () => {
+    const id = parseYouTubeUrl(videoDraft);
+    if (!id) { setNotice('Listeye eklemek için geçerli bir YouTube bağlantısı gir.'); return; }
+    if (focusVideos.some(video => video.id === id) || savedVideos.includes(id)) { setNotice('Bu video zaten listende.'); return; }
+    setSavedVideos(videos => [...videos, id]); setVideoDraft('');
+    setNotice('Video küçük resmiyle listene eklendi.');
+  };
   const applyVideo = (event: React.FormEvent) => {
     event.preventDefault();
     const id = parseYouTubeUrl(videoDraft);
@@ -215,7 +224,8 @@ export default function Home() {
         <div className="scene-grid">{scenes.map((s,i) => <button key={s.name} className={`scene-card ${scene === i && !youtubeId ? 'chosen' : ''}`} onClick={() => {setScene(i);setCustomVideo('');setVideoOn(false);setYoutubeId('');setYoutubeControls(false);}}><img src={s.image.replace('w=2560','w=480')} alt=""/><span>{s.name}</span>{scene === i && !youtubeId && <Check size={16}/>}</button>)}</div>
         <div className="video-library-heading"><Youtube size={17}/><span>Bir manzaraya yerleş</span><small>YouTube · odak videoları</small></div>
         <div className="youtube-presets">{focusVideos.map(video => <button key={video.id} className={youtubeId === video.id ? 'chosen' : ''} onClick={() => playYoutube(video.id)}><img src={`https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`} alt="" loading="lazy"/><span><b>{video.name}</b><small>{video.detail}</small></span>{youtubeId === video.id ? <Check size={16}/> : <Play size={16}/>}</button>)}</div>
-        <form className="custom-video" onSubmit={applyVideo}><input type="url" aria-label="Kendi video bağlantın" placeholder="YouTube veya .mp4 / .webm bağlantısı" value={videoDraft} onChange={e=>setVideoDraft(e.target.value)} required/><button aria-label="Videoyu uygula"><ChevronRight size={20}/></button></form>
+        {savedVideos.length > 0 && <div className="youtube-presets saved-videos" aria-label="Kaydettiğin videolar">{savedVideos.map(id => <div className="saved-video" key={id}><button className={youtubeId === id ? 'chosen' : ''} aria-label={`Kaydedilen videoyu oynat ${id}`} onClick={() => playYoutube(id)}><img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy"/><span><b>Kaydettiğin video</b><small>YouTube · {id}</small></span>{youtubeId === id ? <Check size={16}/> : <Play size={16}/>}</button><button className="saved-video-remove" aria-label={`Kaydedilen videoyu kaldır ${id}`} onClick={() => setSavedVideos(videos => videos.filter(video => video !== id))}><X size={15}/></button></div>)}</div>}
+        <form className="custom-video" onSubmit={applyVideo}><input type="url" aria-label="Kendi video bağlantın" placeholder="YouTube veya .mp4 / .webm bağlantısı" value={videoDraft} onChange={e=>setVideoDraft(e.target.value)} required/><button aria-label="Videoyu uygula"><ChevronRight size={20}/></button><button type="button" aria-label="YouTube videosunu listeye ekle" title="Listeye ekle" onClick={saveVideo}><Plus size={20}/></button></form>
         {(youtubeId || customVideo) && <div className="video-volume"><button className="icon-button" aria-label={videoVolume ? 'Video sesini kapat' : 'Video sesini aç'} onClick={() => setVideoVolume(v=>v ? 0 : 40)}>{videoVolume ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button><span>Video sesi</span><input aria-label="Video ses seviyesi" type="range" min="0" max="100" value={videoVolume} onChange={e=>setVideoVolume(Number(e.target.value))}/><span>{videoVolume}%</span></div>}
         {youtubeId && <div className="youtube-quality"><span>Kalite: {youtubeQuality}</span><button className="text-action" onClick={() => {if (!videoOn) setVideoVolume(50);setVideoOn(true);setYoutubeControls(true);setPanel(null);}}>YouTube kalite ve oynatma kontrolleri</button></div>}
         <p className="panel-footnote">{youtubeId ? 'YouTube kaliteyi bağlantına ve ekranına göre seçer. Kaliteyi oynatıcının dişli simgesinden değiştirebilirsin.' : 'YouTube veya kendi videonla alanını kişiselleştir.'}</p>

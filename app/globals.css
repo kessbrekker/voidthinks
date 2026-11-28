@@ -58,3 +58,5 @@ button.glass[data-glass-engine]:hover{background:rgba(255,255,255,.045)}
 .scene-caption button:hover,.text-action:hover{background:transparent;box-shadow:none}
 .scene-caption button:active,.text-action:active,.panel-dismiss:active{transform:none}
 .text-action,.scene-caption button,summary{cursor:pointer}
+
+.saved-videos{margin-top:8px}.saved-video{display:flex;align-items:stretch;gap:5px}.saved-video>button:first-child{flex:1;min-width:0}.saved-video .saved-video-remove{flex:0 0 30px;justify-content:center;padding:4px;background:transparent;border-color:transparent}.custom-video button{flex-shrink:0}
