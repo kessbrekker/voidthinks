@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { GlassScene } from 'glassy-liquid/react';
+import GlassEffects from './glass-effects';
 import { AudioLines, Check, ChevronRight, CloudRain, Expand, Flame, Info, Leaf, Minimize2, Mountain, Pause, Play, RotateCcw, Settings2, SkipForward, Sparkles, Volume2, VolumeX, Waves, X } from 'lucide-react';
 
 type Mode = 'focus' | 'short' | 'long';
@@ -183,9 +185,10 @@ export default function Home() {
   const currentScene = scenes[scene];
   const progress = Math.min(100, Math.max(0, (1 - remaining / (settings[mode] * 60)) * 100));
 
-  return <main className={`space ${running ? 'is-running' : ''}`}>
-    <div className="landscape" style={{ backgroundImage: `url("${currentScene.image}")` }} />
-    {videoOn && <video key={`${scene}-${customVideo}`} ref={videoRef} className="background-video" src={customVideo || currentScene.video} autoPlay loop playsInline muted={videoVolume === 0} onError={() => { setVideoError(true); setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
+  return <GlassScene className="glass-scene" backdrop={videoOn ? '.background-video' : '.landscape'}><main className={`space ${running ? 'is-running' : ''}`}>
+    <GlassEffects />
+    <img className="landscape" src={currentScene.image} crossOrigin="anonymous" alt="" />
+    {videoOn && <video key={`${scene}-${customVideo}`} ref={videoRef} className="background-video" src={customVideo || currentScene.video} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={videoVolume === 0} onError={() => { setVideoError(true); setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
     <div className="shade" /><div className="grain" />
     <header className="topbar">
       <a className="wordmark" href="/" aria-label="void ana sayfa">void<span>®</span></a>
@@ -215,5 +218,5 @@ export default function Home() {
     <footer className="bottom-area"><div className="scene-caption"><span className="scene-marker"><currentScene.icon size={18}/></span><div><span className="eyebrow">{currentScene.tag}</span><button onClick={()=>setPanel(panel==='scenes'?null:'scenes')}>{currentScene.name}<ChevronRight size={14}/></button></div></div><nav className="dock glass" aria-label="Alan kontrolleri"><button className={panel === 'scenes' ? 'selected' : ''} onClick={() => setPanel(panel === 'scenes' ? null : 'scenes')}><Mountain size={20}/><span>Manzaralar</span></button><span className="dock-divider"/><button className={panel === 'sounds' ? 'selected' : ''} onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}><AudioLines size={20}/><span>Ortam sesleri</span>{activeSounds > 0 && !muted && <span className="sound-count">{activeSounds}</span>}</button><button className="dock-icon" aria-label={muted ? 'Ortam seslerini aç' : 'Ortam seslerini sustur'} onClick={async()=>{await initAudio();setMuted(v=>!v);}}>{muted || !activeSounds ? <VolumeX size={18}/> : <Volume2 size={18}/>}</button><span className="dock-divider"/><button className="dock-icon" aria-label={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={20}/> : <Expand size={20}/>}</button></nav><div className="bottom-note"><Sparkles size={14}/><span>Az şey. Tam odak.</span></div></footer>
     <div className="bottom-progress" style={{width:`${progress}%`}}/>
     {notice && <div className="toast" role="status"><Leaf size={18}/>{notice}<button aria-label="Bildirimi kapat" onClick={()=>setNotice('')}><X size={16}/></button></div>}
-  </main>;
+  </main></GlassScene>;
 }

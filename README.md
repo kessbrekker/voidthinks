@@ -16,6 +16,10 @@ Kendine bir alan aç. Minimal bir Pomodoro alanı; Next.js, React ve Cloudflare 
 - Tercihler ve istatistikler localStorage'da tutulur. Hesap veya sunucu veritabanı yoktur; tarayıcı verileri silinirse kayıtlar da silinir.
 - Tek ekran, mobil uyumlu düzen; cam yüzeyler ve azaltılmış hareket/transparanlık tercihleri.
 
+## Cam yüzeyler
+
+[glassy-liquid](https://github.com/9und30/glassy-liquid) gerçek kenar kırılması, ışık yansıması ve hafif renk ayrışması sağlar. Kontrollerde 4 px, büyük panellerde 8 px blur kırılmadan önce uygulanır. Chromium'da canlı arka plan SVG filtresiyle, destekleyen diğer tarayıcılarda fotoğraf/video sahnesi üzerinden WebGL ile işlenir. Optik motor kullanılamazsa CSS bulanıklığına dönülür. Yüksek kontrast veya azaltılmış saydamlık tercihinde optik katmanlar kaldırılır. Yüzeyler yalnızca açıldıklarında oluşturulur ve kapandıklarında temizlenir.
+
 ## Geliştirme
 
 Node.js 22 veya üzeri:
