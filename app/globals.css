@@ -30,3 +30,11 @@
 @media(prefers-reduced-motion:reduce){.background-youtube{display:none}.youtube-controls-open .background-youtube{display:block}}
 .activity-cell.level-0:hover{background:rgba(146,187,151,.14)}.activity-cell.level-1:hover{background:#355c35}.activity-cell.level-2:hover{background:#527f35}.activity-cell.level-3:hover{background:#74a83a}.activity-cell.level-4:hover{background:#8bc94b}
 .bottom-area{z-index:8}
+/* Scroll the content, not the optical surface. This keeps the video lens
+   attached to the panel bounds while long settings and video lists scroll. */
+.control-panel{padding:0;overflow:visible}
+.panel-content{padding:26px;max-height:inherit;overflow-y:auto;overscroll-behavior:contain;border-radius:inherit;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+.control-panel.panel-stats{padding:0}
+.panel-stats>.panel-content{padding:30px}
+@media(max-width:700px){.control-panel,.control-panel.panel-stats{padding:0}.panel-content,.panel-stats>.panel-content{padding:22px}}
+@media(max-height:500px){.control-panel:not(.panel-stats)>.panel-content{max-height:calc(100dvh - 140px)}}

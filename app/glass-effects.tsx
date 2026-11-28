@@ -48,7 +48,8 @@ export default function GlassEffects() {
             dispersion: .12,
             specular: 1.3,
             lightAngle: -125,
-            fill: panel ? 'rgba(14, 27, 23, .48)' : 'rgba(14, 27, 23, .12)',
+            // A neutral fill lets the current video's warm/cool colors through.
+            fill: panel ? 'rgba(12, 13, 15, .38)' : 'rgba(12, 13, 15, .08)',
             shadow: panel ? '0 20px 60px rgba(0,0,0,.24)' : '0 6px 24px rgba(0,0,0,.14)',
           }));
         });

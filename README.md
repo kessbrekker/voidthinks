@@ -21,6 +21,8 @@ Kendine bir alan aç. Minimal bir Pomodoro alanı; Next.js, React ve Cloudflare 
 
 [glassy-liquid](https://github.com/9und30/glassy-liquid) gerçek kenar kırılması, ışık yansıması ve hafif renk ayrışması sağlar. Kontrollerde 4 px, büyük panellerde 8 px blur kırılmadan önce uygulanır. Chromium'da canlı arka plan SVG filtresiyle, destekleyen diğer tarayıcılarda fotoğraf/video sahnesi üzerinden WebGL ile işlenir. Optik motor kullanılamazsa CSS bulanıklığına dönülür. Yüksek kontrast veya azaltılmış saydamlık tercihinde optik katmanlar kaldırılır. Yüzeyler yalnızca açıldıklarında oluşturulur ve kapandıklarında temizlenir.
 
+Hazır MP4 videolarda cam, WebGL ile doğrudan oynatılan video karelerinden çizilir. Kaynak değiştiğinde sahne yeni video öğesine bağlanır. YouTube ve CORS izni bilinmeyen özel videolarda tarayıcının canlı arka plan filtresi kullanılır; eski manzara fotoğrafı cam kaynağı olarak kullanılmaz. Chromium canlı kırılmayı destekler; diğer tarayıcılarda bu kaynaklar canlı blur'a düşebilir. YouTube iframe kareleri JavaScript'e açılmadığı için WebGL ile kopyalanmaz. Panel içeriği cam yüzeyinden ayrı kaydırılır.
+
 ## Geliştirme
 
 Node.js 22 veya üzeri:
