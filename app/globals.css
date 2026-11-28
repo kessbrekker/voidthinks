@@ -89,3 +89,6 @@ button.glass[data-glass-engine]:hover{background:rgba(255,255,255,.045)}
 @media(min-width:701px) and (max-width:1100px){.support-button{position:absolute;right:0;bottom:76px}}
 @media(max-width:700px){.bottom-area{gap:14px}.support-button{padding:8px 13px;font-size:11px;border-radius:10px}}
 @media(max-height:500px) and (max-width:700px){.control-panel,.control-panel:not(.panel-settings),.panel-settings{bottom:115px}}
+
+/* Retain horizontal centering while the generic button press scales it. */
+.youtube-start:active{transform:translateX(-50%) scale(.97)}
