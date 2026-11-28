@@ -9,10 +9,11 @@ Kendine bir alan aç. Minimal bir Pomodoro alanı; Next.js, React ve Cloudflare 
 - Ayarlanabilir odaklanma, kısa mola ve uzun mola süreleri (1–180 dakika).
 - Başlat, duraklat, devam et, sıfırla ve seans değiştir. Sekme arka plandayken de duvar saatine göre doğru ilerler.
 - Manuel ve isteğe bağlı otomatik tam ekran. Space: başlat/duraklat, F: tam ekran, Escape: paneli kapat.
-- Üç manzara, döngü halinde HD video ve kendi HTTPS MP4/WebM bağlantını kullanma.
-- Videodan bağımsız ses karıştırıcısı: yağmur, kahverengi gürültü, şömine ve dalgalar. Sesler Web Audio ile cihazda üretilir.
+- Üç manzara, döngü halinde HD video, YouTube bağlantıları ve kendi HTTPS MP4/WebM bağlantını kullanma. Üç hazır 4K YouTube kaynağı eklenmiştir. Kaliteyi YouTube belirler; oynatıcının kalite menüsü uygulamadan açılabilir. Zorunlu 4K API'si yoktur.
+- Howler.js ile bağımsız ses karıştırıcısı: gerçek yağmur, şömine, dalga ve kuş kayıtları; ayrıca pembe ve beyaz gürültü. Kayıtlar Blanket arşivinden alınır ve bu projede barındırılır. OGG ve MP3 sürümleri bulunur; yalnızca seçilen kayıt indirilir.
 - Video sesi için bağımsız kapatma ve seviye ayarı. Kaynak video ses kanalı içermiyorsa sessiz kalır.
 - Bilgi simgesinde toplam ve bugünkü odak süresi ile tamamlanan seanslar. Molalar çalışma süresine eklenmez; kısmi odak seansları da süreye eklenir.
+- Bilgi simgesine tıklayınca GitHub etkinlik tablosu tarzı çalışma takvimi: 16 hafta / 1 yıl, günlük süreler, yoğunluk renkleri ve klavye/dokunma desteği. Boş günlere örnek veri eklenmez.
 - Tercihler ve istatistikler localStorage'da tutulur. Hesap veya sunucu veritabanı yoktur; tarayıcı verileri silinirse kayıtlar da silinir.
 - Tek ekran, mobil uyumlu düzen; cam yüzeyler ve azaltılmış hareket/transparanlık tercihleri.
 
@@ -50,6 +51,10 @@ Bu komut derler, statik dosyaları Cloudflare'ın Direct Upload API'siyle yükle
 
 ## Medya
 
-Fotoğraflar Unsplash, videolar Pexels CDN üzerinden yüklenir. İnternet kesilirse sayaç ve üretilen ortam sesleri çalışmaya devam eder; harici görseller ve videolar bağlantı gerektirir. Video yüklenemezse fotoğrafa dönülür. Harici kaynaklar zamanla değişebilir; bağlantılar `app/page.tsx` içindeki `scenes` listesinde bulunur.
+Fotoğraflar Unsplash, doğrudan videolar Pexels CDN üzerinden yüklenir. YouTube için resmi IFrame Player API ve youtube-nocookie.com kullanılır; videolar indirilmez veya yeniden barındırılmaz. YouTube videolarında reklamlar, gömme kısıtları ve bağlantıya göre kalite değişimleri olabilir. Yükleme veya gömme hatasında fotoğrafa dönülür. Hazır video listesi `app/youtube-background.tsx` içindedir.
+
+Ses kaynakları, düzenleyen kişiler, lisanslar ve MP3 dönüştürme bilgileri `public/audio/credits.html` içindedir. Pembe/beyaz gürültünün frekans analizi `public/audio/spectrum.json` dosyasındadır; `python scripts/analyze-audio.py` ile tekrarlanabilir (NumPy ve ffmpeg gerekir). 80–8000 Hz bandında ölçülen eğimler sırasıyla yaklaşık −3,31 ve −0,13 dB/oktavdır. Bunlar laboratuvar kalibrasyonlu sinyaller değildir ve uygulama özel frekansların herkeste odaklanmayı artırdığını iddia etmez. Araştırma: https://pubmed.ncbi.nlm.nih.gov/38428577/
+
+Sayaç çevrimdışıyken çalışır. Önceden yüklenen ses kaydı sekme açıkken çalmayı sürdürebilir; yeni sesler, görseller ve videolar bağlantı gerektirir.
 
 Tam ekran tarayıcı desteğine ve kullanıcı etkileşimine bağlıdır. Desteklenmeyen tarayıcılarda uygulama bilgi mesajı gösterir. Sayfa yenilendiğinde sayaç durur; toplam istatistikler saklanır. Sesler kullanıcı etkileşimi olmadan otomatik başlamaz.

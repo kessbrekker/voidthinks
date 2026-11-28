@@ -1,0 +1,24 @@
+{
+  "pink-noise": {
+    "sampleRateHz": 44100,
+    "durationSeconds": 9.959,
+    "measuredSlopeDbPerOctave": -3.31,
+    "idealSlopeDbPerOctave": -3.01,
+    "analysisBandHz": [
+      80,
+      8000
+    ],
+    "method": "Welch-style averaged Hann-window FFT, 8192 samples, 50% overlap; linear fit to 48 logarithmic mean-PSD bands. These are encoded audio samples, not laboratory-calibrated signals."
+  },
+  "white-noise": {
+    "sampleRateHz": 44100,
+    "durationSeconds": 20.016,
+    "measuredSlopeDbPerOctave": -0.13,
+    "idealSlopeDbPerOctave": 0,
+    "analysisBandHz": [
+      80,
+      8000
+    ],
+    "method": "Welch-style averaged Hann-window FFT, 8192 samples, 50% overlap; linear fit to 48 logarithmic mean-PSD bands. These are encoded audio samples, not laboratory-calibrated signals."
+  }
+}

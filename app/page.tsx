@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GlassScene } from 'glassy-liquid/react';
 import GlassEffects from './glass-effects';
-import { AudioLines, Check, ChevronRight, CloudRain, Expand, Flame, Info, Leaf, Minimize2, Mountain, Pause, Play, RotateCcw, Settings2, SkipForward, Sparkles, Volume2, VolumeX, Waves, X } from 'lucide-react';
+import ActivityCalendar, { localDayKey } from './activity-calendar';
+import { emptyVolumes, soundList } from './sound-catalog';
+import { useAmbientAudio } from './use-ambient-audio';
+import YouTubeBackground, { focusVideos, parseYouTubeUrl, type YouTubeController } from './youtube-background';
+import { AudioLines, Check, ChevronRight, Expand, Info, Leaf, Minimize2, Mountain, Pause, Play, RotateCcw, Settings2, SkipForward, Sparkles, Volume2, VolumeX, Waves, X, Youtube } from 'lucide-react';
 
 type Mode = 'focus' | 'short' | 'long';
 type Settings = { focus: number; short: number; long: number; autoFullscreen: boolean };
@@ -14,8 +18,7 @@ const scenes = [
   { name: 'Ormanın sessizliği', tag: 'BİRAZ YAVAŞLA', image: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2560&q=85', video: 'https://videos.pexels.com/video-files/6981411/6981411-hd_1920_1080_25fps.mp4', icon: Leaf },
   { name: 'Kıyıda bir an', tag: 'ZİHNİNE YER AÇ', image: 'https://images.unsplash.com/photo-1471922694854-ff1b63b20054?auto=format&fit=crop&w=2560&q=85', video: 'https://videos.pexels.com/video-files/1409899/1409899-hd_1920_1080_25fps.mp4', icon: Waves },
 ];
-const soundList = [{ id: 'rain', name: 'Yağmur', detail: 'Pencerenin ötesinde', icon: CloudRain }, { id: 'brown', name: 'Kahverengi gürültü', detail: 'Düşüncelere sakin bir zemin', icon: AudioLines }, { id: 'fire', name: 'Şömine', detail: 'Sıcak, yumuşak çıtırtılar', icon: Flame }, { id: 'waves', name: 'Dalgalar', detail: 'Kıyıya vuran bir nefes', icon: Waves }];
-const dayKey = () => new Date().toLocaleDateString('en-CA');
+const dayKey = () => localDayKey(new Date());
 const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const duration = (seconds: number) => `${Math.floor(seconds / 3600)} sa ${Math.floor(seconds % 3600 / 60)} dk`;
 
@@ -26,14 +29,18 @@ export default function Home() {
   const [running, setRunning] = useState(false);
   const [ready, setReady] = useState(false);
   const [stats, setStats] = useState<Stats>({ total: 0, sessions: 0, days: {} });
-  const [panel, setPanel] = useState<'sounds' | 'scenes' | 'settings' | null>(null);
+  const [panel, setPanel] = useState<'sounds' | 'scenes' | 'settings' | 'stats' | null>(null);
   const [scene, setScene] = useState(0);
   const [videoOn, setVideoOn] = useState(false);
   const [videoVolume, setVideoVolume] = useState(0);
   const [videoError, setVideoError] = useState(false);
   const [customVideo, setCustomVideo] = useState('');
   const [videoDraft, setVideoDraft] = useState('');
-  const [volumes, setVolumes] = useState<Record<string, number>>({ rain: 0, brown: 0, fire: 0, waves: 0 });
+  const [youtubeId, setYoutubeId] = useState('');
+  const [youtubeControls, setYoutubeControls] = useState(false);
+  const [youtubeBlocked, setYoutubeBlocked] = useState(false);
+  const [youtubeQuality, setYoutubeQuality] = useState('Otomatik');
+  const [volumes, setVolumes] = useState<Record<string, number>>(emptyVolumes);
   const [muted, setMuted] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -41,12 +48,13 @@ export default function Home() {
   const [task, setTask] = useState('');
   const [clock, setClock] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
+  const youtubeRef = useRef<YouTubeController>(null);
   const deadline = useRef(0);
   const completed = useRef(false);
   const lastTick = useRef(0);
   const fractional = useRef(0);
   const context = useRef<AudioContext | null>(null);
-  const audioNodes = useRef<Record<string, { source: AudioBufferSourceNode; gain: GainNode }>>({});
+  const soundStates = useAmbientAudio(volumes, muted, setNotice);
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
@@ -60,7 +68,7 @@ export default function Home() {
         if (saved.stats?.days && Number.isFinite(saved.stats.total)) setStats(saved.stats);
         setScene(Math.max(0, Math.min(2, Number(saved.scene) || 0)));
         setTask(typeof saved.task === 'string' ? saved.task : '');
-        if (saved.volumes) setVolumes(saved.volumes);
+        if (saved.volumes) setVolumes(Object.fromEntries(soundList.map(sound => [sound.id, Math.max(0, Math.min(100, Number(saved.volumes[sound.id]) || 0))])));
         // Never start sound or video automatically after a reload.
         setMuted(true);
       }
@@ -132,29 +140,6 @@ export default function Home() {
     catch { setNotice('Bu tarayıcı ses oynatmayı desteklemiyor.'); }
   }, []);
 
-  useEffect(() => {
-    const ctx = context.current;
-    if (!ctx) return;
-    soundList.forEach(({ id }) => {
-      const volume = muted ? 0 : (volumes[id] || 0) / 100;
-      if (volume > 0 && !audioNodes.current[id]) {
-        const buffer = ctx.createBuffer(2, ctx.sampleRate * 8, ctx.sampleRate);
-        for (let channel = 0; channel < 2; channel++) {
-          const data = buffer.getChannelData(channel); let brown = 0;
-          for (let i = 0; i < data.length; i++) {
-            const white = Math.random() * 2 - 1;
-            brown = (brown + .02 * white) / 1.02;
-            const t = i / ctx.sampleRate;
-            data[i] = id === 'brown' ? brown * 3.5 : id === 'rain' ? white * .28 + brown : id === 'waves' ? brown * 3 * (.45 + .35 * Math.cos(2 * Math.PI * t / 8)) : brown * 2 + (Math.random() > .9995 ? white * .5 : 0);
-          }
-        }
-        const source = ctx.createBufferSource(); const gain = ctx.createGain(); gain.gain.value = 0;
-        source.buffer = buffer; source.loop = true; source.connect(gain).connect(ctx.destination); source.start();
-        audioNodes.current[id] = { source, gain };
-      }
-      audioNodes.current[id]?.gain.gain.setTargetAtTime(volume * .65, ctx.currentTime, .12);
-    });
-  }, [volumes, muted]);
   useEffect(() => () => { void context.current?.close(); }, []);
 
   const toggleFullscreen = useCallback(async () => {
@@ -176,7 +161,7 @@ export default function Home() {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).matches('input,textarea,button,select')) return;
       if (e.code === 'Space') { e.preventDefault(); toggleTimer(); }
-      if (e.key === 'Escape') { setPanel(null); setStatsOpen(false); }
+      if (e.key === 'Escape') { setPanel(null); setStatsOpen(false); setYoutubeControls(false); }
       if (e.key.toLowerCase() === 'f') void toggleFullscreen();
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
@@ -184,18 +169,31 @@ export default function Home() {
   const activeSounds = Object.values(volumes).filter(v => v > 0).length;
   const currentScene = scenes[scene];
   const progress = Math.min(100, Math.max(0, (1 - remaining / (settings[mode] * 60)) * 100));
+  const playYoutube = (id: string) => { setYoutubeId(id); setCustomVideo(''); setVideoOn(true); setVideoError(false); setYoutubeBlocked(false); setYoutubeQuality('Otomatik'); };
+  const applyVideo = (event: React.FormEvent) => {
+    event.preventDefault();
+    const id = parseYouTubeUrl(videoDraft);
+    if (id) { playYoutube(id); return; }
+    try {
+      const url = new URL(videoDraft);
+      if (url.protocol !== 'https:' || !/\.(mp4|webm)(?:$|[?#])/i.test(url.href)) throw new Error();
+      setCustomVideo(url.href); setYoutubeId(''); setVideoError(false); setVideoOn(true);
+    } catch { setNotice('Bir YouTube bağlantısı veya doğrudan HTTPS .mp4 / .webm video adresi gir.'); }
+  };
 
-  return <GlassScene className="glass-scene" backdrop={videoOn ? '.background-video' : '.landscape'}><main className={`space ${running ? 'is-running' : ''}`}>
+  return <GlassScene className="glass-scene" backdrop={videoOn && !youtubeId ? '.background-video' : '.landscape'}><main className={`space ${running ? 'is-running' : ''} ${youtubeControls ? 'youtube-controls-open' : ''}`}>
     <GlassEffects />
     <img className="landscape" src={currentScene.image} crossOrigin="anonymous" alt="" />
-    {videoOn && <video key={`${scene}-${customVideo}`} ref={videoRef} className="background-video" src={customVideo || currentScene.video} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={videoVolume === 0} onError={() => { setVideoError(true); setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
+    {videoOn && !youtubeId && <video key={`${scene}-${customVideo}`} ref={videoRef} className="background-video" src={customVideo || currentScene.video} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={videoVolume === 0} onError={() => { setVideoError(true); setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
+    {videoOn && youtubeId && <YouTubeBackground ref={youtubeRef} videoId={youtubeId} volume={videoVolume} onQuality={setYoutubeQuality} onBlocked={() => setYoutubeBlocked(true)} onError={message => { setNotice(message); setVideoOn(false); setYoutubeControls(false); }}/>}
+    {youtubeControls && <button className="youtube-return" onClick={() => setYoutubeControls(false)}><X size={18}/> Çalışma alanına dön</button>}
     <div className="shade" /><div className="grain" />
     <header className="topbar">
       <a className="wordmark" href="/" aria-label="void ana sayfa">void<span>®</span></a>
       <div className="top-center"><span className="tiny-spark">✦</span> Kendine bir alan aç.</div>
       <div className="top-actions"><span className="local-clock">{clock}</span><div className="stats-wrap" onMouseEnter={() => setStatsOpen(true)} onMouseLeave={() => setStatsOpen(false)}>
-        <button className={`icon-button glass ${statsOpen ? 'selected' : ''}`} aria-label="Çalışma istatistikleri" aria-expanded={statsOpen} onFocus={() => setStatsOpen(true)} onBlur={e => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget)) setStatsOpen(false); }} onClick={() => setStatsOpen(true)}><Info size={19}/></button>
-        {statsOpen && <div className="stats-pop glass" role="region" aria-label="Çalışma istatistikleri"><span className="eyebrow">KÜÇÜK ADIMLAR, GÜZEL İLERLEME</span><h3>Senin ritmin</h3><div className="stat-main">{duration(stats.total)}<span>toplam odak süresi</span></div><div className="stat-bottom"><div><b>{Math.floor((stats.days[dayKey()] || 0) / 60)} dk</b><span>bugün</span></div><div><b>{stats.sessions}</b><span>tamamlanan seans</span></div></div><p>Bu tarayıcıda, sadece sana özel.</p></div>}
+        <button className={`icon-button glass ${statsOpen || panel === 'stats' ? 'selected' : ''}`} aria-label="Çalışma istatistikleri" aria-expanded={statsOpen || panel === 'stats'} onFocus={() => setStatsOpen(true)} onBlur={e => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget)) setStatsOpen(false); }} onClick={() => {setPanel(panel === 'stats' ? null : 'stats');setStatsOpen(false);}}><Info size={19}/></button>
+        {statsOpen && panel !== 'stats' && <div className="stats-pop glass" role="region" aria-label="Çalışma istatistikleri"><span className="eyebrow">KÜÇÜK ADIMLAR, GÜZEL İLERLEME</span><h3>Senin ritmin</h3><div className="stat-main">{duration(stats.total)}<span>toplam odak süresi</span></div><div className="stat-bottom"><div><b>{Math.floor((stats.days[dayKey()] || 0) / 60)} dk</b><span>bugün</span></div><div><b>{stats.sessions}</b><span>tamamlanan seans</span></div></div><button className="activity-open" onClick={() => {setPanel('stats');setStatsOpen(false);}}>Çalışma takvimini aç <ChevronRight size={15}/></button><p>Bu tarayıcıda, sadece sana özel.</p></div>}
       </div><button className={`icon-button glass ${panel === 'settings' ? 'selected' : ''}`} aria-label="Sayaç ayarları" onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><Settings2 size={19}/></button></div>
     </header>
 
@@ -209,14 +207,25 @@ export default function Home() {
       <div className="task-entry"><span>↳</span><input aria-label="Bu seansta neye odaklanacaksın?" placeholder="Bu seansta neye odaklanacaksın?" value={task} maxLength={120} onChange={e => setTask(e.target.value)}/></div>
     </section>
 
-    {panel && <><button className="panel-dismiss" aria-label="Paneli kapat" onClick={() => setPanel(null)}/><section className={`control-panel glass panel-${panel}`} role="dialog" aria-label={panel === 'settings' ? 'Sayaç ayarları' : panel === 'sounds' ? 'Ortam sesleri' : 'Manzaralar'} onKeyDown={e => { if (e.key === 'Escape') setPanel(null); }}><div className="panel-heading"><div><span className="eyebrow">ALANINI KİŞİSELLEŞTİR</span><h2>{panel === 'sounds' ? 'Biraz atmosfer.' : panel === 'scenes' ? 'Nerede olmak istersin?' : 'Kendi ritmini bul.'}</h2></div><button className="icon-button" aria-label="Paneli kapat" onClick={() => setPanel(null)}><X size={20}/></button></div>
-      {panel === 'sounds' && <><p className="panel-description">Sesleri karıştır, kendine ait bir sakinlik yarat.</p>{soundList.map(({id,name,detail,icon:Icon}) => <div className="sound-row" key={id}><button className={`sound-icon ${volumes[id] > 0 && !muted ? 'enabled' : ''}`} aria-label={`${name} ${volumes[id] > 0 ? 'kapat' : 'aç'}`} aria-pressed={volumes[id] > 0 && !muted} onClick={async () => { await initAudio(); setMuted(false); setVolumes(v => ({ ...v, [id]: v[id] > 0 ? 0 : 45 })); }}><Icon size={21}/></button><div className="sound-name"><b>{name}</b><span>{detail}</span></div><input type="range" aria-label={`${name} ses seviyesi`} min="0" max="100" value={volumes[id]} onChange={async e => { const value = Number(e.target.value); await initAudio(); setMuted(false); setVolumes(v => ({...v,[id]:value})); }}/><span className="volume-value">{volumes[id]}%</span></div>)}<div className="panel-footnote"><AudioLines size={14}/> Cihazında üretilir. Sesler için internet gerekmez.</div></>}
+    {panel && <><button className="panel-dismiss" aria-label="Paneli kapat" onClick={() => setPanel(null)}/><section className={`control-panel glass panel-${panel}`} role="dialog" aria-label={panel === 'stats' ? 'Çalışma takvimi' : panel === 'settings' ? 'Sayaç ayarları' : panel === 'sounds' ? 'Ortam sesleri' : 'Manzaralar'} onKeyDown={e => { if (e.key === 'Escape') setPanel(null); }}><div className="panel-heading"><div><span className="eyebrow">{panel === 'stats' ? 'GÜN GÜN, KENDİ RİTMİNDE' : 'ALANINI KİŞİSELLEŞTİR'}</span><h2>{panel === 'stats' ? 'Biriken küçük adımlar.' : panel === 'sounds' ? 'Biraz atmosfer.' : panel === 'scenes' ? 'Nerede olmak istersin?' : 'Kendi ritmini bul.'}</h2></div><button className="icon-button" aria-label="Paneli kapat" onClick={() => setPanel(null)}><X size={20}/></button></div>
+      {panel === 'stats' && <ActivityCalendar days={stats.days} total={stats.total} sessions={stats.sessions}/>}
+      {panel === 'sounds' && <><p className="panel-description">Gerçek doğa kayıtları ve tanımlı gürültü spektrumları.</p>{soundList.map(({id,name,detail,icon:Icon}) => <div className="sound-row" key={id}><button className={`sound-icon ${volumes[id] > 0 && !muted ? 'enabled' : ''}`} data-playback={soundStates[id] || 'idle'} aria-busy={soundStates[id] === 'loading'} aria-label={`${name} ${volumes[id] > 0 ? 'kapat' : 'aç'}`} aria-pressed={volumes[id] > 0 && !muted} onClick={async () => { await initAudio(); setMuted(false); setVolumes(v => ({ ...v, [id]: v[id] > 0 ? 0 : 35 })); }}><Icon size={21}/></button><div className="sound-name"><b>{name}</b><span>{soundStates[id] === 'loading' ? 'Kayıt yükleniyor…' : soundStates[id] === 'error' ? 'Yüklenemedi; kapatıp yeniden aç.' : detail}</span></div><input type="range" aria-label={`${name} ses seviyesi`} min="0" max="100" value={volumes[id]} onChange={async e => { const value = Number(e.target.value); await initAudio(); setMuted(false); setVolumes(v => ({...v,[id]:value})); }}/><span className="volume-value">{volumes[id]}%</span></div>)}<details className="audio-details"><summary>Sesler ve araştırma</summary><p>Doğa sesleri Blanket arşivindeki gerçek kayıtlardır. Pembe gürültü yaklaşık 1/f, beyaz gürültü düz güç spektrumuna sahiptir; tek bir “odak frekansı” yoktur. Gürültünün dikkat üzerindeki etkisi kişiye göre değişir; herkeste fayda gösterilmemiştir.</p><a href="https://pubmed.ncbi.nlm.nih.gov/38428577/" target="_blank" rel="noreferrer">Araştırmayı oku</a><a href="/audio/credits.html" target="_blank" rel="noreferrer">Kayıtlar, kaynaklar ve lisanslar</a></details><div className="panel-footnote"><AudioLines size={14}/> Gerçek kayıtlar · istediğin gibi karıştır.</div></>}
       {panel === 'settings' && <><p className="panel-description">Daha iyi çalışmak için sana iyi gelen süreyi seç.</p><div className="duration-fields">{([['focus','Odaklan'],['short','Kısa mola'],['long','Uzun mola']] as [Mode,string][]).map(([id,label]) => <label key={id}>{label}<div><input type="number" min="1" max="180" value={settings[id]} onChange={e => { const value = Math.min(180,Math.max(1,Number(e.target.value)||1)); setSettings(s => ({...s,[id]:value})); if (mode === id) { setRunning(false); setRemaining(value*60); } }}/><span>dk</span></div></label>)}</div><div className="setting-row"><div><b>Başlarken tam ekran</b><p>Odak seansında dünyayı biraz sessize al.</p></div><button className={`switch ${settings.autoFullscreen ? 'on' : ''}`} role="switch" aria-checked={settings.autoFullscreen} aria-label="Başlarken otomatik tam ekran" onClick={() => setSettings(s => ({...s,autoFullscreen:!s.autoFullscreen}))}><span/></button></div><div className="keyboard-hints"><span><kbd>space</kbd> başlat / duraklat</span><span><kbd>F</kbd> tam ekran</span></div><p className="panel-footnote">Tercihlerin ve istatistiklerin bu tarayıcıda saklanır.</p></>}
-      {panel === 'scenes' && <><div className="scene-grid">{scenes.map((s,i) => <button key={s.name} className={`scene-card ${scene === i ? 'chosen' : ''}`} onClick={() => {setScene(i);setCustomVideo('');setVideoError(false);}}><img src={s.image.replace('w=2560','w=480')} alt=""/><span>{s.name}</span>{scene === i && <Check size={16}/>}</button>)}</div><div className="setting-row"><div><b>Hareketli manzara</b><p>{videoError ? 'Video yüklenemedi; fotoğraf gösteriliyor.' : 'Yavaşla. Manzaranın akışına bırak.'}</p></div><button className={`switch ${videoOn ? 'on' : ''}`} role="switch" aria-checked={videoOn} aria-label="Arka plan videosu" onClick={() => {setVideoError(false);setVideoOn(v=>!v);}}><span/></button></div><div className="video-volume"><button className="icon-button" aria-label={videoVolume ? 'Video sesini kapat' : 'Video sesini aç'} onClick={() => setVideoVolume(v=>v ? 0 : 40)}>{videoVolume ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button><span>Video sesi</span><input aria-label="Video ses seviyesi" type="range" min="0" max="100" value={videoVolume} onChange={e=>setVideoVolume(Number(e.target.value))}/><span>{videoVolume}%</span></div><form className="custom-video" onSubmit={e => {e.preventDefault();try { const url = new URL(videoDraft); if(url.protocol !== 'https:') throw new Error(); setCustomVideo(url.href);setVideoError(false);setVideoOn(true); } catch {setNotice('Doğrudan bir HTTPS video bağlantısı gir (.mp4 veya .webm).');}}}><input type="url" aria-label="Kendi video bağlantın" placeholder="Kendi video bağlantın (.mp4 / .webm)" value={videoDraft} onChange={e=>setVideoDraft(e.target.value)} required/><button aria-label="Videoyu uygula"><ChevronRight size={20}/></button></form><p className="panel-footnote">Video sesi, kaydın kendi ses kanalını kullanır.</p></>}
+      {panel === 'scenes' && <>
+        <div className="scene-grid">{scenes.map((s,i) => <button key={s.name} className={`scene-card ${scene === i && !youtubeId ? 'chosen' : ''}`} onClick={() => {setScene(i);setCustomVideo('');setYoutubeId('');setYoutubeControls(false);setVideoError(false);}}><img src={s.image.replace('w=2560','w=480')} alt=""/><span>{s.name}</span>{scene === i && !youtubeId && <Check size={16}/>}</button>)}</div>
+        <div className="video-library-heading"><Youtube size={17}/><span>Bir manzaraya yerleş</span><small>YouTube · 4K kaynaklar</small></div>
+        <div className="youtube-presets">{focusVideos.map(video => <button key={video.id} className={youtubeId === video.id ? 'chosen' : ''} onClick={() => playYoutube(video.id)}><img src={`https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`} alt="" loading="lazy"/><span><b>{video.name}</b><small>{video.detail}</small></span>{youtubeId === video.id ? <Check size={16}/> : <Play size={16}/>}</button>)}</div>
+        <form className="custom-video" onSubmit={applyVideo}><input type="url" aria-label="Kendi video bağlantın" placeholder="YouTube veya .mp4 / .webm bağlantısı" value={videoDraft} onChange={e=>setVideoDraft(e.target.value)} required/><button aria-label="Videoyu uygula"><ChevronRight size={20}/></button></form>
+        <div className="setting-row"><div><b>Hareketli manzara</b><p>{videoError ? 'Video yüklenemedi; fotoğraf gösteriliyor.' : youtubeId ? 'YouTube arka planı' : 'Yavaşla. Manzaranın akışına bırak.'}</p></div><button className={`switch ${videoOn ? 'on' : ''}`} role="switch" aria-checked={videoOn} aria-label="Arka plan videosu" onClick={() => {setVideoError(false);setVideoOn(v=>!v);}}><span/></button></div>
+        <div className="video-volume"><button className="icon-button" aria-label={videoVolume ? 'Video sesini kapat' : 'Video sesini aç'} onClick={() => setVideoVolume(v=>v ? 0 : 40)}>{videoVolume ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button><span>Video sesi</span><input aria-label="Video ses seviyesi" type="range" min="0" max="100" value={videoVolume} onChange={e=>setVideoVolume(Number(e.target.value))}/><span>{videoVolume}%</span></div>
+        {youtubeId && <div className="youtube-quality"><span>Kalite: {youtubeQuality}</span><button onClick={() => {setVideoOn(true);setYoutubeControls(true);setPanel(null);}}>YouTube kalite ve oynatma kontrolleri</button></div>}
+        <p className="panel-footnote">{youtubeId ? 'YouTube kaliteyi bağlantına ve ekranına göre seçer. Kaliteyi oynatıcının dişli simgesinden değiştirebilirsin.' : 'YouTube veya kendi videonla alanını kişiselleştir.'}</p>
+      </>}
     </section></>}
 
     <footer className="bottom-area"><div className="scene-caption"><span className="scene-marker"><currentScene.icon size={18}/></span><div><span className="eyebrow">{currentScene.tag}</span><button onClick={()=>setPanel(panel==='scenes'?null:'scenes')}>{currentScene.name}<ChevronRight size={14}/></button></div></div><nav className="dock glass" aria-label="Alan kontrolleri"><button className={panel === 'scenes' ? 'selected' : ''} onClick={() => setPanel(panel === 'scenes' ? null : 'scenes')}><Mountain size={20}/><span>Manzaralar</span></button><span className="dock-divider"/><button className={panel === 'sounds' ? 'selected' : ''} onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}><AudioLines size={20}/><span>Ortam sesleri</span>{activeSounds > 0 && !muted && <span className="sound-count">{activeSounds}</span>}</button><button className="dock-icon" aria-label={muted ? 'Ortam seslerini aç' : 'Ortam seslerini sustur'} onClick={async()=>{await initAudio();setMuted(v=>!v);}}>{muted || !activeSounds ? <VolumeX size={18}/> : <Volume2 size={18}/>}</button><span className="dock-divider"/><button className="dock-icon" aria-label={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={20}/> : <Expand size={20}/>}</button></nav><div className="bottom-note"><Sparkles size={14}/><span>Az şey. Tam odak.</span></div></footer>
     <div className="bottom-progress" style={{width:`${progress}%`}}/>
+    {youtubeBlocked && videoOn && youtubeId && <button className="youtube-start" onClick={() => {youtubeRef.current?.play();setYoutubeBlocked(false);}}><Play size={18}/> YouTube videosunu başlat</button>}
     {notice && <div className="toast" role="status"><Leaf size={18}/>{notice}<button aria-label="Bildirimi kapat" onClick={()=>setNotice('')}><X size={16}/></button></div>}
   </main></GlassScene>;
 }
