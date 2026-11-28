@@ -71,4 +71,11 @@ YouTube, bazı Cloudflare isteklerinde oynatıcı meta verisini kısıtlar. Bu d
 
 ## Sürüm bilgisi
 
-Destek popoverındaki Open Source bağlantısı `version-<commit>` biçiminde derlemenin Git commit kimliğinin ilk 8 karakterini gösterir. Bilgi derleme sırasında yerleştirilir; tarayıcıdan GitHub isteği yapılmaz. Her uygulama güncellemesinde önce değişiklikler commitlenmeli, ardından `npm run build` çalıştırılarak bu commitin sürümüyle dağıtım yapılmalıdır. CI ortamında `CF_PAGES_COMMIT_SHA` veya `GITHUB_SHA` kullanılır; Git bulunmayan kaynak arşivlerinde benzersiz bir derleme kimliği üretilir.
+Destek popoverı `Open Source · v1.1.0 · abc12345` biçiminde otomatik semantik sürümü ve commit kimliğini gösterir. `npm run version:show` mevcut sürümü yazar. Sürüm, `release.config.json` içindeki 1.0.0 başlangıcı sonrasındaki Git geçmişinden hesaplanır:
+
+- `feat: ...` / `feat(kapsam): ...` → minor artar; patch sıfırlanır.
+- `fix: ...` ve diğer normal commitler → patch artar.
+- `feat!: ...` veya `BREAKING CHANGE:` açıklaması → major artar; minor ve patch sıfırlanır.
+- Merge commitleri ayrıca sayılmaz. Aynı commit tekrar derlendiğinde sürüm değişmez.
+
+Önce commit, sonra derleme ve dağıtım yapılır; elle sürüm artırma veya sürüm için ek bot commiti gerekmez. CI tam geçmişi almalıdır (`fetch-depth: 0`). Eksik geçmişte derleme açıklayıcı hatayla durur; sürümü yanlışlıkla sıfırlamaz. Git içermeyen bir kaynak arşivinde açıkça `APP_VERSION` verilmelidir. Tarayıcıdan GitHub isteği yapılmaz.
