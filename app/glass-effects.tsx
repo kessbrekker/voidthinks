@@ -42,7 +42,7 @@ export default function GlassEffects() {
             if (current.options.radius !== radius) current.set({ radius });
             return;
           }
-          const panel = element.matches('.control-panel, .stats-pop, .sound-popover, .support-popover');
+          const panel = element.matches('.control-panel, .stats-pop, .sound-popover, .support-popover, .community-dialog');
           const support = element.matches('.support-button, .support-info');
           const compact = element.matches('.session-dots');
           const circular = element.matches('.round-button, .icon-button');
@@ -63,7 +63,7 @@ export default function GlassEffects() {
           });
           surfaces.set(element, surface);
           if (panel && !reducedMotion.matches && !keyboardInput) {
-            const content = element.querySelector<HTMLElement>(':scope > .panel-content, :scope > .stats-content, :scope > .sound-content, :scope > .support-content');
+            const content = element.querySelector<HTMLElement>(':scope > .panel-content, :scope > .stats-content, :scope > .sound-content, :scope > .support-content, :scope > .community-content');
             const layers = [...surface.fx.querySelectorAll<HTMLElement>(':scope > gl-l'), ...(content ? [content] : [])];
             const start = document.timeline.currentTime;
             layers.forEach(layer => {

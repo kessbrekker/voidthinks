@@ -70,7 +70,17 @@ Son seçilen YouTube veya doğrudan video kaynağı ve ses seviyesi yerel depola
 
 YouTube, bazı Cloudflare isteklerinde oynatıcı meta verisini kısıtlar. Bu durumda bilgiler tahmin edilmez; eksik yanıtlar 30 saniye sonra yeniden denenebilir. Tüm herkese açık videolarda süreyi daha güvenilir almak için Worker üzerinde `YOUTUBE_API_KEY` secret desteği vardır (YouTube Data API v3). API anahtarı yalnızca sunucu istek başlığında kullanılır; istemciye gönderilmez. Kesin maksimum kalite API tarafından sağlanmaz; yalnızca oynatıcı yanıtındaki mevcut kalite listesinde bulunursa gösterilir.
 
-## Sürüm bilgisi
+## Topluluk videoları
+
+Manzara panelindeki **Odak Videosu Keşfet** düğmesi ortak video listesini açar. YouTube bağlantıları doğrulanır ve video kimliğine göre tekilleştirilir. Beğeniler sıralamayı belirler; uygun değil oyları beğenileri geçtiğinde kırmızı etiket gösterilir, video otomatik silinmez. Karttaki + yalnızca tarayıcıdaki kişisel listeye ekler. Türkçe ve İngilizce desteklenir.
+
+Veriler `COMMUNITY_DB` D1 binding'inde tutulur. Kaynak bilgileri `cloudflare-resources.json`, idempotent başlangıç şeması `migrations/0001_community.sql` içindedir. Yeni bir hesaba kurulumda D1 veritabanı oluştur, bu SQL'i uygula ve JSON'daki kimliği güncelle. Dağıtım scripti binding'i ve Worker modüllerini birlikte yükler; mevcut secret'ları korur. D1 kurulumu için D1 Write, çalışma dağıtımı için Workers Scripts Write izni gerekir.
+
+Oylar bir yıllık HttpOnly, Secure, SameSite=Lax imzalı tarayıcı çereziyle ilişkilendirilir. Aynı tarayıcı oyunu değiştirebilir/geri alabilir. Bu, kişi doğrulaması değildir; çerez silinmesi veya farklı cihaz yeni kimlik oluşturabilir. Ağ adresleri ham biçimde saklanmaz; HMAC özeti üzerinden ağ başına saatte 6 paylaşım, dakikada 60 oy işlemi ve 120 liste isteği sınırı uygulanır. Süresi geçen hız kayıtları yazma işlemlerinde temizlenir. Topluluk API'si önbelleğe alınmaz. Bu özellik çevrimiçi bağlantı ve çerez gerektirir.
+
+`node --test scripts/community.test.mjs` gerçek SQLite şeması üzerinde tekilleştirme, oylar, sıralama, sayfalama, çerez doğrulaması, istek sınırı ve hatalı girdileri doğrular. `next dev` topluluk isteklerini mevcut canlı API'ye proxy eder: geliştirme ekranından paylaşım/oy işlemi de gerçek topluluk verisini değiştirir; otomatik testler yalnızca bellekteki veritabanını kullanır.
+
+## Otomatik sürüm bilgisi
 
 Destek popoverı `Open Source · v1.1.0 · abc12345` biçiminde otomatik semantik sürümü ve commit kimliğini gösterir. `npm run version:show` mevcut sürümü yazar. Sürüm, `release.config.json` içindeki 1.0.0 başlangıcı sonrasındaki Git geçmişinden hesaplanır:
 

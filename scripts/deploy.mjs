@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 // Cloudflare's direct asset upload API; no framework server is needed at runtime.
 export async function deploy({ manifest, files }, request, accountId) {
+  const resources = JSON.parse(await readFile(new URL('../cloudflare-resources.json', import.meta.url), 'utf8'));
   const name = 'voidthinks';
   const session = await request({ method: 'POST', path: `/accounts/${accountId}/workers/scripts/${name}/assets-upload-session`, body: { manifest } });
   let completion = session.result.jwt;
@@ -23,12 +24,14 @@ export async function deploy({ manifest, files }, request, accountId) {
   const metadata = {
     main_module: 'worker.js', compatibility_date: '2026-11-28',
     assets: { jwt: completion, config: { html_handling: 'auto-trailing-slash', not_found_handling: '404-page' } },
-    bindings: [{ name: 'ASSETS', type: 'assets' }],
+    bindings: [{ name: 'ASSETS', type: 'assets' }, { name: 'COMMUNITY_DB', type: 'd1', id: resources.communityDatabaseId }],
+    keep_bindings: ['secret_text'],
     observability: { enabled: true, head_sampling_rate: 1, traces: { enabled: true, head_sampling_rate: .1 } },
   };
   const form = new FormData();
   form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
   form.append('worker.js', new Blob([await readFile(new URL('../worker.mjs', import.meta.url), 'utf8')], { type: 'application/javascript+module' }), 'worker.js');
+  form.append('community-api.mjs', new Blob([await readFile(new URL('../community-api.mjs', import.meta.url), 'utf8')], { type: 'application/javascript+module' }), 'community-api.mjs');
   const uploaded = await request({ method: 'PUT', path: `/accounts/${accountId}/workers/scripts/${name}`, body: form });
   return { success: uploaded.success, worker: uploaded.result.id, version: uploaded.result.deployment_id };
 }

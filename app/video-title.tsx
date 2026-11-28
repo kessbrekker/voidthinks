@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from './i18n';
 
 /** Public oEmbed metadata needs no API key. Cache it separately from saved IDs. */
-export default function VideoTitle({ id, fallback }: { id: string; fallback?: string }) {
+export type VideoMetadata = { title: string; author?: string | null; duration?: number | null; live?: boolean; maxQuality?: string | null };
+export default function VideoTitle({ id, fallback, initialMetadata }: { id: string; fallback?: string; initialMetadata?: VideoMetadata }) {
   const { c } = useLanguage();
   const defaultTitle = fallback || c.video.fallback;
-  const [title, setTitle] = useState('');
-  const [details, setDetails] = useState<{author?: string; duration?: number; live?: boolean; maxQuality?: string} | null>(null);
+  const [title, setTitle] = useState(initialMetadata?.title || '');
+  const [details, setDetails] = useState<Omit<VideoMetadata, 'title'> | null>(initialMetadata || null);
   const viewport = useRef<HTMLElement>(null);
   const text = useRef<HTMLSpanElement>(null);
   const label = title || defaultTitle;
 
   useEffect(() => {
+    if (initialMetadata) return;
     const key = `void.youtube-metadata.v5.${id}`;
     try {
       const cached = JSON.parse(localStorage.getItem(key) || 'null');
@@ -42,7 +44,7 @@ export default function VideoTitle({ id, fallback }: { id: string; fallback?: st
       }).catch(() => { if (!controller.signal.aborted) setDetails(previous => previous || {}); })
       .finally(() => clearTimeout(timeout));
     return () => { controller.abort(); clearTimeout(timeout); };
-  }, [id]);
+  }, [id, initialMetadata]);
 
   useEffect(() => {
     const box = viewport.current, textElement = text.current;

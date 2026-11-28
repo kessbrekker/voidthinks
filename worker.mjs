@@ -1,3 +1,4 @@
+import { handleCommunity } from './community-api.mjs';
 // Public YouTube metadata verified on 2026-11-28; fallback when edge requests are restricted.
 const verifiedPresets = {
   "JjToGuznonE": {
@@ -105,9 +106,23 @@ async function watchMetadata(id, mobile = false) {
   return player;
 }
 
+export async function resolveYouTubeMetadata(id, env) {
+  const [oembed, player, api] = await Promise.all([
+    fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`, { signal: AbortSignal.timeout(6000) }).then(response => response.ok ? response.json() : {}).catch(() => ({})),
+    watchMetadata(id).catch(() => ({})),
+    apiMetadata(id, env.YOUTUBE_API_KEY).catch(() => ({})),
+  ]);
+  const metadata = readMetadata(oembed, player);
+  for (const field of ['title', 'author', 'duration', 'live']) if (api[field]) metadata[field] = api[field];
+  const verified = verifiedPresets[id];
+  if (verified) for (const field of ['title', 'author', 'duration', 'maxQuality']) metadata[field] ||= verified[field];
+  return metadata;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/community/')) return handleCommunity(request, env, ctx, resolveYouTubeMetadata);
     if (!['/api/youtube-title', '/api/youtube-metadata'].includes(url.pathname)) return env.ASSETS.fetch(request);
     if (request.method !== 'GET') return Response.json({ error: 'Method not allowed' }, { status: 405, headers: { ...headers, Allow: 'GET' } });
     const id = url.searchParams.get('id');
@@ -116,23 +131,7 @@ export default {
     const cached = await caches.default.match(cacheKey);
     if (cached) return cached;
     try {
-      const [oembed, player, api] = await Promise.all([
-        fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`, { signal: AbortSignal.timeout(6000) }).then(response => response.ok ? response.json() : {}).catch(() => ({})),
-        watchMetadata(id).catch(() => ({})),
-        apiMetadata(id, env.YOUTUBE_API_KEY).catch(() => ({})),
-      ]);
-      const metadata = readMetadata(oembed, player);
-      if (api.title) metadata.title = api.title;
-      if (api.author) metadata.author = api.author;
-      if (api.duration) metadata.duration = api.duration;
-      if (api.live) metadata.live = true;
-      const verified = verifiedPresets[id];
-      if (verified) {
-        metadata.title ||= verified.title;
-        metadata.author ||= verified.author;
-        metadata.duration ||= verified.duration;
-        metadata.maxQuality ||= verified.maxQuality;
-      }
+      const metadata = await resolveYouTubeMetadata(id, env);
       if (!metadata.title) throw new Error('No public metadata');
       const response = Response.json(metadata, { headers: { ...headers, 'Cache-Control': `public, max-age=${metadata.duration || metadata.live ? 3600 : 30}` } });
       ctx.waitUntil(caches.default.put(cacheKey, response.clone()));

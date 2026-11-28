@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-const popupSelector = '.control-panel, .stats-pop, .sound-popover, .support-popover';
+const popupSelector = '.control-panel, .stats-pop, .sound-popover, .support-popover, .community-dialog';
 
 /** Remove foreground pixels only where a translucent popup samples its backdrop.
  * Glass hosts stay unmasked: clipping a host would create a backdrop root and
