@@ -6,6 +6,7 @@ import type { GlassSceneElement } from 'glassy-liquid/scene';
 import GlassEffects from './glass-effects';
 import PopupBackdropExclusion from './popup-backdrop-exclusion';
 import SoundPopover from './sound-popover';
+import SupportPopover from './support-popover';
 import VideoTitle from './video-title';
 import { defaultSoundPreferences, useInterfaceSounds, type SoundPreferences } from './use-interface-sounds';
 import ActivityCalendar, { localDayKey } from './activity-calendar';
@@ -52,6 +53,7 @@ export default function Home() {
   const [muted, setMuted] = useState(false);
   const [soundPreferences, setSoundPreferences] = useState<SoundPreferences>(defaultSoundPreferences);
   const [soundOpen, setSoundOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [notice, setNotice] = useState('');
@@ -171,7 +173,7 @@ export default function Home() {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).matches('input,textarea,button,select')) return;
       if (e.code === 'Space') { e.preventDefault(); toggleTimer(); }
-      if (e.key === 'Escape') { setPanel(null); setStatsOpen(false); setSoundOpen(false); setYoutubeControls(false); }
+      if (e.key === 'Escape') { setPanel(null); setStatsOpen(false); setSoundOpen(false); setSupportOpen(false); setYoutubeControls(false); }
       if (e.key.toLowerCase() === 'f') void toggleFullscreen();
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
@@ -252,7 +254,7 @@ export default function Home() {
       </>}
     </div></section></>}
 
-    <footer className="bottom-area"><div className="scene-caption"><span className="scene-marker"><currentScene.icon size={18}/></span><div><span className="eyebrow">{currentScene.tag}</span><button onClick={()=>setPanel(panel==='scenes'?null:'scenes')}>{currentScene.name}<ChevronRight size={14}/></button></div></div><nav className="dock glass" aria-label="Alan kontrolleri"><button className={panel === 'scenes' ? 'selected' : ''} onClick={() => setPanel(panel === 'scenes' ? null : 'scenes')}><Mountain size={20}/><span>Manzaralar</span></button><span className="dock-divider"/><button className={panel === 'sounds' ? 'selected' : ''} onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}><AudioLines size={20}/><span>Ortam sesleri</span>{activeSounds > 0 && !muted && <span className="sound-count">{activeSounds}</span>}</button><SoundPopover open={soundOpen} onOpenChange={open => {setSoundOpen(open); if (open) {setPanel(null);setStatsOpen(false);}}} container={mainRef} preferences={soundPreferences} onPreferences={setSoundPreferences} videoVolume={videoVolume} onVideoVolume={setVideoVolume} volumes={volumes} onVolumes={setVolumes} ambientMuted={muted} onAmbientMuted={setMuted} onPreview={cue => {void playCue(cue);}}/><span className="dock-divider"/><button className="dock-icon" aria-label={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={20}/> : <Expand size={20}/>}</button></nav><a className="support-button glass" href="https://buymeacoffee.com/ks07" target="_blank" rel="noopener noreferrer"><span className="support-label">Buy me a Chamomile Tea</span><span aria-hidden="true">🍵</span></a></footer>
+    <footer className="bottom-area"><div className="scene-caption"><span className="scene-marker"><currentScene.icon size={18}/></span><div><span className="eyebrow">{currentScene.tag}</span><button onClick={()=>setPanel(panel==='scenes'?null:'scenes')}>{currentScene.name}<ChevronRight size={14}/></button></div></div><nav className="dock glass" aria-label="Alan kontrolleri"><button className={panel === 'scenes' ? 'selected' : ''} onClick={() => setPanel(panel === 'scenes' ? null : 'scenes')}><Mountain size={20}/><span>Manzaralar</span></button><span className="dock-divider"/><button className={panel === 'sounds' ? 'selected' : ''} onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}><AudioLines size={20}/><span>Ortam sesleri</span>{activeSounds > 0 && !muted && <span className="sound-count">{activeSounds}</span>}</button><SoundPopover open={soundOpen} onOpenChange={open => {setSoundOpen(open); if (open) {setPanel(null);setStatsOpen(false);}}} container={mainRef} preferences={soundPreferences} onPreferences={setSoundPreferences} videoVolume={videoVolume} onVideoVolume={setVideoVolume} volumes={volumes} onVolumes={setVolumes} ambientMuted={muted} onAmbientMuted={setMuted} onPreview={cue => {void playCue(cue);}}/><span className="dock-divider"/><button className="dock-icon" aria-label={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={20}/> : <Expand size={20}/>}</button></nav><SupportPopover open={supportOpen} onOpenChange={open => {setSupportOpen(open); if (open) {setPanel(null);setStatsOpen(false);setSoundOpen(false);}}} container={mainRef}/></footer>
     <div className="bottom-progress" style={{width:`${progress}%`}}/>
     {youtubeNeedsSound && videoOn && youtubeId && !youtubeBlocked && <button className="youtube-start" onClick={() => youtubeRef.current?.play()}><Volume2 size={18}/> Video sesini aç</button>}
     {youtubeBlocked && videoOn && <button className="youtube-start" onClick={() => {if (youtubeId) youtubeRef.current?.play(); else void videoRef.current?.play().catch(() => setYoutubeBlocked(true));setYoutubeBlocked(false);}}><Play size={18}/> {youtubeId ? 'YouTube videosunu başlat' : 'Videoyu başlat'}</button>}
