@@ -75,3 +75,10 @@ button.glass[data-glass-engine]:hover{background:rgba(255,255,255,.045)}
 .youtube-presets button,.youtube-presets button>span{min-width:0}.youtube-presets img{flex-shrink:0}.youtube-presets .video-title{display:block;overflow:hidden;max-width:100%;line-height:1.5;text-align:left}.video-title>span{display:inline-block;white-space:nowrap;vertical-align:top}
 
 .youtube-presets{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}.saved-video{min-width:0;width:100%;max-width:100%;overflow:hidden}.youtube-presets button>span{flex:1 1 0;overflow:hidden}.youtube-presets .video-title{width:100%;contain:inline-size}.video-metadata{display:block;max-width:100%;overflow:hidden;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+
+/* Keep native scrollbar tracks inside the rounded optical shell. The shell
+   stays unclipped so its live backdrop filter continues to see the landscape. */
+.control-panel,.control-panel.panel-stats,.sound-popover{display:flex;flex-direction:column;padding:10px}
+.panel-content,.sound-content{flex:1 1 auto;min-height:0;max-height:none;border-radius:14px;scrollbar-gutter:stable}
+.panel-content{padding:16px}.panel-stats>.panel-content{padding:20px}.sound-content{padding:12px}
+@media(max-width:700px){.panel-content,.panel-stats>.panel-content{padding:12px}.sound-content{padding:10px}}

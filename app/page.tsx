@@ -86,7 +86,15 @@ export default function Home() {
         if (saved.volumes) setVolumes(Object.fromEntries(soundList.map(sound => [sound.id, Math.max(0, Math.min(100, Number(saved.volumes[sound.id]) || 0))])));
         if (saved.soundPreferences) setSoundPreferences(Object.fromEntries(Object.entries(defaultSoundPreferences).map(([key, value]) => [key, Number.isFinite(saved.soundPreferences[key]) ? Math.max(0, Math.min(100, saved.soundPreferences[key])) : value])) as SoundPreferences);
         if (Number.isFinite(saved.videoVolume)) setVideoVolume(Math.max(0, Math.min(100, saved.videoVolume)));
-        // Never start sound or video automatically after a reload.
+        if (saved.background?.type === 'youtube' && typeof saved.background.id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(saved.background.id)) {
+          setYoutubeId(saved.background.id); setVideoOn(true);
+        } else if (saved.background?.type === 'video' && typeof saved.background.url === 'string') {
+          try {
+            const url = new URL(saved.background.url);
+            if (url.protocol === 'https:' && /\.(mp4|webm)(?:$|[?#])/i.test(url.href)) { setCustomVideo(url.href); setVideoOn(true); }
+          } catch { /* Ignore an invalid saved media URL. */ }
+        }
+        // Ambient recordings still wait for a user action after a reload.
         setMuted(true);
       }
     } catch { /* A fresh space if storage is unavailable. */ }
@@ -99,8 +107,8 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (ready) try { localStorage.setItem('void.v1', JSON.stringify({ settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, cycleSessions })); } catch { /* Private mode can block storage. */ }
-  }, [settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, cycleSessions, ready]);
+    if (ready) try { localStorage.setItem('void.v1', JSON.stringify({ settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, cycleSessions, background: youtubeId ? { type: 'youtube', id: youtubeId } : customVideo ? { type: 'video', url: customVideo } : { type: 'image' } })); } catch { /* Private mode can block storage. */ }
+  }, [settings, stats, scene, volumes, task, soundPreferences, videoVolume, savedVideos, cycleSessions, youtubeId, customVideo, ready]);
 
   useEffect(() => {
     if (!running) return;
@@ -196,14 +204,14 @@ export default function Home() {
     try {
       const url = new URL(videoDraft);
       if (url.protocol !== 'https:' || !/\.(mp4|webm)(?:$|[?#])/i.test(url.href)) throw new Error();
-      setCustomVideo(url.href); setYoutubeId(''); setVideoVolume(50);  setVideoOn(true);
+      setCustomVideo(url.href); setYoutubeId(''); setYoutubeBlocked(false); setVideoVolume(50);  setVideoOn(true);
     } catch { setNotice('Bir YouTube bağlantısı veya doğrudan HTTPS .mp4 / .webm video adresi gir.'); }
   };
 
   return <GlassScene ref={glassSceneRef} className="glass-scene" backdrop={backdropSelector} force={videoOn && !youtubeId && !customVideo}><main ref={mainRef} className={`space ${running ? 'is-running' : ''} ${youtubeControls ? 'youtube-controls-open' : ''}`}>
     <GlassEffects /><PopupBackdropExclusion />
     <img className="landscape" data-glass-source={imageSource} src={currentScene.image} crossOrigin="anonymous" onLoad={() => glassSceneRef.current?.invalidate()} alt="" />
-    {videoOn && customVideo && !youtubeId && <video key={videoSource} ref={videoRef} data-glass-source={videoSource} className="background-video" src={customVideo} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={effectiveVideoVolume === 0} onLoadedData={() => glassSceneRef.current?.invalidate()} onError={() => {  setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
+    {videoOn && customVideo && !youtubeId && <video key={videoSource} ref={videoRef} data-glass-source={videoSource} className="background-video" src={customVideo} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={effectiveVideoVolume === 0} onLoadedData={() => { glassSceneRef.current?.invalidate(); void videoRef.current?.play().catch(() => setYoutubeBlocked(true)); }} onError={() => {  setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
     {videoOn && youtubeId && <YouTubeBackground ref={youtubeRef} videoId={youtubeId} volume={effectiveVideoVolume} onQuality={setYoutubeQuality} onBlocked={() => setYoutubeBlocked(true)} onError={message => { setNotice(message); setVideoOn(false); setYoutubeControls(false); }}/>}
     {youtubeControls && <button className="youtube-return" onClick={() => setYoutubeControls(false)}><X size={18}/> Çalışma alanına dön</button>}
     <div className="shade" /><div className="grain" />
@@ -244,7 +252,7 @@ export default function Home() {
 
     <footer className="bottom-area"><div className="scene-caption"><span className="scene-marker"><currentScene.icon size={18}/></span><div><span className="eyebrow">{currentScene.tag}</span><button onClick={()=>setPanel(panel==='scenes'?null:'scenes')}>{currentScene.name}<ChevronRight size={14}/></button></div></div><nav className="dock glass" aria-label="Alan kontrolleri"><button className={panel === 'scenes' ? 'selected' : ''} onClick={() => setPanel(panel === 'scenes' ? null : 'scenes')}><Mountain size={20}/><span>Manzaralar</span></button><span className="dock-divider"/><button className={panel === 'sounds' ? 'selected' : ''} onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}><AudioLines size={20}/><span>Ortam sesleri</span>{activeSounds > 0 && !muted && <span className="sound-count">{activeSounds}</span>}</button><SoundPopover open={soundOpen} onOpenChange={open => {setSoundOpen(open); if (open) {setPanel(null);setStatsOpen(false);}}} container={mainRef} preferences={soundPreferences} onPreferences={setSoundPreferences} videoVolume={videoVolume} onVideoVolume={setVideoVolume} volumes={volumes} onVolumes={setVolumes} ambientMuted={muted} onAmbientMuted={setMuted} onPreview={cue => {void playCue(cue);}}/><span className="dock-divider"/><button className="dock-icon" aria-label={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={20}/> : <Expand size={20}/>}</button></nav><div className="bottom-note"><Sparkles size={14}/><span>Az şey. Tam odak.</span></div></footer>
     <div className="bottom-progress" style={{width:`${progress}%`}}/>
-    {youtubeBlocked && videoOn && youtubeId && <button className="youtube-start" onClick={() => {youtubeRef.current?.play();setYoutubeBlocked(false);}}><Play size={18}/> YouTube videosunu başlat</button>}
+    {youtubeBlocked && videoOn && <button className="youtube-start" onClick={() => {if (youtubeId) youtubeRef.current?.play(); else void videoRef.current?.play().catch(() => setYoutubeBlocked(true));setYoutubeBlocked(false);}}><Play size={18}/> {youtubeId ? 'YouTube videosunu başlat' : 'Videoyu başlat'}</button>}
     {notice && <div className="toast" role="status"><Leaf size={18}/>{notice}<button aria-label="Bildirimi kapat" onClick={()=>setNotice('')}><X size={16}/></button></div>}
   </main></GlassScene>;
 }

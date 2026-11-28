@@ -10,18 +10,18 @@ export default function VideoTitle({ id, fallback = 'YouTube videosu' }: { id: s
   const text = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const key = `void.youtube-metadata.v4.${id}`;
+    const key = `void.youtube-metadata.v5.${id}`;
     try {
       const cached = JSON.parse(localStorage.getItem(key) || 'null');
       if (typeof cached?.title === 'string' && cached.title.trim() && cached.title.length <= 2048) {
         setTitle(cached.title); setDetails(cached);
-        if (Date.now() - cached.at < 3600000) return;
+        if (Date.now() - cached.at < (cached.duration || cached.live ? 3600000 : 30000)) return;
       }
     } catch { /* Metadata still works without storage. */ }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     const origin = process.env.NODE_ENV === 'development' ? 'https://void.netherite.me' : '';
-    void fetch(`${origin}/api/youtube-metadata?id=${id}&v=4`, { signal: controller.signal })
+    void fetch(`${origin}/api/youtube-metadata?id=${id}&v=5`, { signal: controller.signal })
       .then(response => { if (!response.ok) throw new Error('Metadata unavailable'); return response.json(); })
       .then(data => {
         if (controller.signal.aborted || typeof data.title !== 'string' || !data.title.trim()) return;

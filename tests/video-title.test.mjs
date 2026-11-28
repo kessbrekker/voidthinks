@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { readTitle, readPlayer, readMetadata } from '../worker.mjs';
+import worker, { readTitle, readPlayer, readMetadata, readApiMetadata } from '../worker.mjs';
 
 test('YouTube metadata and iframe-only responses provide readable titles', () => {
   assert.equal(readTitle({ title: 'Rain &amp; forest' }), 'Rain & forest');
@@ -24,4 +24,9 @@ test('only accepts video IDs and forwards assets without fetching metadata', asy
   assert.equal((await worker.fetch(new Request('https://void.netherite.me/api/youtube-title?id=https://example.com'), env, {})).status, 400);
   assert.equal((await worker.fetch(new Request('https://void.netherite.me/api/youtube-title?id=JI70V6UoC50', { method: 'POST' }), env, {})).status, 405);
   assert.equal(await (await worker.fetch(new Request('https://void.netherite.me/'), env, {})).text(), 'asset');
+});
+
+test('Data API durations support long videos without claiming a maximum quality', () => {
+  assert.deepEqual(readApiMetadata({ snippet: { title: 'Forest', channelTitle: 'Channel', liveBroadcastContent: 'none' }, contentDetails: { duration: 'PT3H' } }), { title: 'Forest', author: 'Channel', duration: 10800, live: false });
+  assert.equal(readApiMetadata({ contentDetails: { duration: 'P1DT2H3M4S' } }).duration, 93784);
 });

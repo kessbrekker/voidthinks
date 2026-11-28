@@ -64,3 +64,7 @@ Sayaç çevrimdışıyken çalışır. Önceden yüklenen ses kaydı sekme açı
 Tam ekran tarayıcı desteğine ve kullanıcı etkileşimine bağlıdır. Desteklenmeyen tarayıcılarda uygulama bilgi mesajı gösterir. Sayfa yenilendiğinde sayaç durur; toplam istatistikler saklanır. Sesler kullanıcı etkileşimi olmadan otomatik başlamaz.
 
 Alt paneldeki hoparlör düğmesi Base UI popover ses mikserini açar. Ana ses, video, ortam grubu ve altı ayrı ortam kaydı, odak ve mola bitiş bildirimleri ayrı ayarlanır. Bildirimlerin önizlemesi vardır; tercihler yerel depolamada saklanır.
+
+Son seçilen YouTube veya doğrudan video kaynağı ve ses seviyesi yerel depolamada tutulur; yenilemede aynı arka plan geri yüklenir. Tarayıcı otomatik oynatmayı engellerse başlat düğmesi gösterilir.
+
+YouTube, bazı Cloudflare isteklerinde oynatıcı meta verisini kısıtlar. Bu durumda bilgiler tahmin edilmez; eksik yanıtlar 30 saniye sonra yeniden denenebilir. Tüm herkese açık videolarda süreyi daha güvenilir almak için Worker üzerinde `YOUTUBE_API_KEY` secret desteği vardır (YouTube Data API v3). API anahtarı yalnızca sunucu istek başlığında kullanılır; istemciye gönderilmez. Kesin maksimum kalite API tarafından sağlanmaz; yalnızca oynatıcı yanıtındaki mevcut kalite listesinde bulunursa gösterilir.

@@ -1,5 +1,9 @@
 // Public YouTube metadata verified on 2026-11-28; fallback when edge requests are restricted.
 const verifiedPresets = {
+  "JjToGuznonE": {
+    "title": "Ghibli Inspired Pixel Forest | Sunlit Clearing Ambiance & Music",
+    "author": "Araphen", "duration": 10800, "live": false, "maxQuality": "2160p"
+  },
   "JI70V6UoC50": {
     "title": "4K Clear Stream in Green Forest | Gentle River Sounds for Sleep & Relaxation | No Birds, No Music.",
     "author": "Nature Zilla",
@@ -66,8 +70,23 @@ export function readMetadata(oembed, player) {
   };
 }
 
-async function watchMetadata(id) {
-  const response = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en-US,en;q=0.9' }, signal: AbortSignal.timeout(6000) });
+export function readApiMetadata(item) {
+  const iso = item?.contentDetails?.duration?.match(/^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  const seconds = iso ? Number(iso[1] || 0) * 86400 + Number(iso[2] || 0) * 3600 + Number(iso[3] || 0) * 60 + Number(iso[4] || 0) : 0;
+  return { title: item?.snippet?.title, author: item?.snippet?.channelTitle, duration: seconds || null, live: item?.snippet?.liveBroadcastContent === 'live' };
+}
+
+async function apiMetadata(id, key) {
+  if (!key) return {};
+  const response = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${id}&fields=items(snippet(title,channelTitle,liveBroadcastContent),contentDetails(duration))`, {
+    headers: { 'X-Goog-Api-Key': key }, signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok) return {};
+  return readApiMetadata((await response.json()).items?.[0]);
+}
+
+async function watchMetadata(id, mobile = false) {
+  const response = await fetch(`https://${mobile ? "m" : "www"}.youtube.com/watch?v=${id}&hl=en`, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en-US,en;q=0.9' }, signal: AbortSignal.timeout(6000) });
   if (!response.ok || !response.body) return {};
   // Watch pages contain much more than metadata. Bound buffering to 3 MiB.
   const reader = response.body.getReader(), decoder = new TextDecoder();
@@ -81,7 +100,9 @@ async function watchMetadata(id) {
       html += decoder.decode(value, { stream: true });
     }
   } finally { await reader.cancel(); }
-  return readPlayer(html);
+  const player = readPlayer(html);
+  if (!player.videoDetails && !mobile) return watchMetadata(id, true);
+  return player;
 }
 
 export default {
@@ -91,15 +112,20 @@ export default {
     if (request.method !== 'GET') return Response.json({ error: 'Method not allowed' }, { status: 405, headers: { ...headers, Allow: 'GET' } });
     const id = url.searchParams.get('id');
     if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) return Response.json({ error: 'Invalid video ID' }, { status: 400, headers });
-    const cacheKey = new Request(`${url.origin}/api/youtube-metadata?id=${id}&v=5`);
+    const cacheKey = new Request(`${url.origin}/api/youtube-metadata?id=${id}&v=7&source=${env.YOUTUBE_API_KEY ? 'api' : 'public'}`);
     const cached = await caches.default.match(cacheKey);
     if (cached) return cached;
     try {
-      const [oembed, player] = await Promise.all([
+      const [oembed, player, api] = await Promise.all([
         fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`, { signal: AbortSignal.timeout(6000) }).then(response => response.ok ? response.json() : {}).catch(() => ({})),
         watchMetadata(id).catch(() => ({})),
+        apiMetadata(id, env.YOUTUBE_API_KEY).catch(() => ({})),
       ]);
       const metadata = readMetadata(oembed, player);
+      if (api.title) metadata.title = api.title;
+      if (api.author) metadata.author = api.author;
+      if (api.duration) metadata.duration = api.duration;
+      if (api.live) metadata.live = true;
       const verified = verifiedPresets[id];
       if (verified) {
         metadata.title ||= verified.title;
@@ -108,7 +134,7 @@ export default {
         metadata.maxQuality ||= verified.maxQuality;
       }
       if (!metadata.title) throw new Error('No public metadata');
-      const response = Response.json(metadata, { headers: { ...headers, 'Cache-Control': 'public, max-age=3600' } });
+      const response = Response.json(metadata, { headers: { ...headers, 'Cache-Control': `public, max-age=${metadata.duration || metadata.live ? 3600 : 30}` } });
       ctx.waitUntil(caches.default.put(cacheKey, response.clone()));
       return response;
     } catch {
