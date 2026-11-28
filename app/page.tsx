@@ -45,6 +45,8 @@ export default function Home() {
   const [youtubeId, setYoutubeId] = useState('');
   const [youtubeControls, setYoutubeControls] = useState(false);
   const [youtubeBlocked, setYoutubeBlocked] = useState(false);
+  const [youtubeAutoplayMuted, setYoutubeAutoplayMuted] = useState(false);
+  const [youtubeNeedsSound, setYoutubeNeedsSound] = useState(false);
   const [youtubeQuality, setYoutubeQuality] = useState('Otomatik');
   const [volumes, setVolumes] = useState<Record<string, number>>(emptyVolumes);
   const [muted, setMuted] = useState(false);
@@ -87,7 +89,7 @@ export default function Home() {
         if (saved.soundPreferences) setSoundPreferences(Object.fromEntries(Object.entries(defaultSoundPreferences).map(([key, value]) => [key, Number.isFinite(saved.soundPreferences[key]) ? Math.max(0, Math.min(100, saved.soundPreferences[key])) : value])) as SoundPreferences);
         if (Number.isFinite(saved.videoVolume)) setVideoVolume(Math.max(0, Math.min(100, saved.videoVolume)));
         if (saved.background?.type === 'youtube' && typeof saved.background.id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(saved.background.id)) {
-          setYoutubeId(saved.background.id); setVideoOn(true);
+          setYoutubeId(saved.background.id); setYoutubeAutoplayMuted(true); setVideoOn(true);
         } else if (saved.background?.type === 'video' && typeof saved.background.url === 'string') {
           try {
             const url = new URL(saved.background.url);
@@ -189,7 +191,7 @@ export default function Home() {
     ? youtubeId || customVideo ? undefined : `[data-glass-source="${videoSource}"]`
     : `[data-glass-source="${imageSource}"]`;
   const progress = Math.min(100, Math.max(0, (1 - remaining / (settings[mode] * 60)) * 100));
-  const playYoutube = (id: string) => { if (id === youtubeId && videoOn) youtubeRef.current?.play(); setYoutubeId(id); setCustomVideo(''); setVideoVolume(50); setVideoOn(true);  setYoutubeBlocked(false); setYoutubeQuality('Otomatik'); };
+  const playYoutube = (id: string) => { if (id === youtubeId && videoOn) youtubeRef.current?.play(); setYoutubeAutoplayMuted(false); setYoutubeNeedsSound(false); setYoutubeId(id); setCustomVideo(''); setVideoVolume(50); setVideoOn(true);  setYoutubeBlocked(false); setYoutubeQuality('Otomatik'); };
   const saveVideo = () => {
     const id = parseYouTubeUrl(videoDraft);
     if (!id) { setNotice('Listeye eklemek için geçerli bir YouTube bağlantısı gir.'); return; }
@@ -212,7 +214,7 @@ export default function Home() {
     <GlassEffects /><PopupBackdropExclusion />
     <img className="landscape" data-glass-source={imageSource} src={currentScene.image} crossOrigin="anonymous" onLoad={() => glassSceneRef.current?.invalidate()} alt="" />
     {videoOn && customVideo && !youtubeId && <video key={videoSource} ref={videoRef} data-glass-source={videoSource} className="background-video" src={customVideo} crossOrigin={customVideo ? undefined : 'anonymous'} autoPlay loop playsInline muted={effectiveVideoVolume === 0} onLoadedData={() => { glassSceneRef.current?.invalidate(); void videoRef.current?.play().catch(() => setYoutubeBlocked(true)); }} onError={() => {  setVideoOn(false); setNotice('Video yüklenemedi. Manzara fotoğrafı ile devam ediliyor.'); }} />}
-    {videoOn && youtubeId && <YouTubeBackground ref={youtubeRef} videoId={youtubeId} volume={effectiveVideoVolume} onQuality={setYoutubeQuality} onBlocked={() => setYoutubeBlocked(true)} onError={message => { setNotice(message); setVideoOn(false); setYoutubeControls(false); }}/>}
+    {videoOn && youtubeId && <YouTubeBackground ref={youtubeRef} videoId={youtubeId} volume={effectiveVideoVolume} startMuted={youtubeAutoplayMuted} onSoundRequired={setYoutubeNeedsSound} onPlaying={() => setYoutubeBlocked(false)} onQuality={setYoutubeQuality} onBlocked={() => setYoutubeBlocked(true)} onError={message => { setNotice(message); setVideoOn(false); setYoutubeControls(false); }}/>}
     {youtubeControls && <button className="youtube-return" onClick={() => setYoutubeControls(false)}><X size={18}/> Çalışma alanına dön</button>}
     <div className="shade" /><div className="grain" />
     <header className="topbar">
@@ -252,6 +254,7 @@ export default function Home() {
 
     <footer className="bottom-area"><div className="scene-caption"><span className="scene-marker"><currentScene.icon size={18}/></span><div><span className="eyebrow">{currentScene.tag}</span><button onClick={()=>setPanel(panel==='scenes'?null:'scenes')}>{currentScene.name}<ChevronRight size={14}/></button></div></div><nav className="dock glass" aria-label="Alan kontrolleri"><button className={panel === 'scenes' ? 'selected' : ''} onClick={() => setPanel(panel === 'scenes' ? null : 'scenes')}><Mountain size={20}/><span>Manzaralar</span></button><span className="dock-divider"/><button className={panel === 'sounds' ? 'selected' : ''} onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}><AudioLines size={20}/><span>Ortam sesleri</span>{activeSounds > 0 && !muted && <span className="sound-count">{activeSounds}</span>}</button><SoundPopover open={soundOpen} onOpenChange={open => {setSoundOpen(open); if (open) {setPanel(null);setStatsOpen(false);}}} container={mainRef} preferences={soundPreferences} onPreferences={setSoundPreferences} videoVolume={videoVolume} onVideoVolume={setVideoVolume} volumes={volumes} onVolumes={setVolumes} ambientMuted={muted} onAmbientMuted={setMuted} onPreview={cue => {void playCue(cue);}}/><span className="dock-divider"/><button className="dock-icon" aria-label={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={20}/> : <Expand size={20}/>}</button></nav><div className="bottom-note"><Sparkles size={14}/><span>Az şey. Tam odak.</span></div></footer>
     <div className="bottom-progress" style={{width:`${progress}%`}}/>
+    {youtubeNeedsSound && videoOn && youtubeId && !youtubeBlocked && <button className="youtube-start" onClick={() => youtubeRef.current?.play()}><Volume2 size={18}/> Video sesini aç</button>}
     {youtubeBlocked && videoOn && <button className="youtube-start" onClick={() => {if (youtubeId) youtubeRef.current?.play(); else void videoRef.current?.play().catch(() => setYoutubeBlocked(true));setYoutubeBlocked(false);}}><Play size={18}/> {youtubeId ? 'YouTube videosunu başlat' : 'Videoyu başlat'}</button>}
     {notice && <div className="toast" role="status"><Leaf size={18}/>{notice}<button aria-label="Bildirimi kapat" onClick={()=>setNotice('')}><X size={16}/></button></div>}
   </main></GlassScene>;

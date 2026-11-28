@@ -1,5 +1,6 @@
 'use client';
 
+import { createYouTubePlayback } from './youtube-playback';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
 let apiPromise: Promise<typeof YT> | undefined;
@@ -44,7 +45,7 @@ export const focusVideos = [
 ];
 
 export type YouTubeController = { play: () => void };
-type Props = { videoId: string; volume: number; onError: (message: string) => void; onBlocked: () => void; onQuality: (quality: string) => void };
+type Props = { videoId: string; volume: number; startMuted: boolean; onSoundRequired: (required: boolean) => void; onPlaying: () => void; onError: (message: string) => void; onBlocked: () => void; onQuality: (quality: string) => void };
 const qualityLabels: Record<string, string> = { tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p', hd1080: '1080p', hd1440: '1440p', hd2160: '2160p · 4K', highres: 'Yüksek çözünürlük' };
 
 export default forwardRef<YouTubeController, Props>(function YouTubeBackground(props, ref) {
@@ -52,6 +53,7 @@ export default forwardRef<YouTubeController, Props>(function YouTubeBackground(p
   const player = useRef<YT.Player | null>(null);
   const latest = useRef(props); latest.current = props;
   const playerReady = useRef(false);
+  const playback = useRef<ReturnType<typeof createYouTubePlayback> | null>(null);
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -67,17 +69,14 @@ export default forwardRef<YouTubeController, Props>(function YouTubeBackground(p
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const applyVolume = () => {
-    if (!playerReady.current || !player.current) return;
-    const volume = latest.current.volume;
-    player.current.setVolume(volume);
-    if (volume === 0) player.current.mute(); else player.current.unMute();
-  };
-  useImperativeHandle(ref, () => ({ play: () => player.current?.playVideo() }), []);
+  useImperativeHandle(ref, () => ({ play: () => playback.current?.play() }), []);
 
   useEffect(() => {
     let cancelled = false;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    let retryWatchdog: ReturnType<typeof setTimeout> | undefined;
     playerReady.current = false;
+    playback.current = null;
     void youtubeApi().then(api => {
       if (cancelled || !host.current) return;
       const iframe = document.createElement('iframe');
@@ -88,10 +87,30 @@ export default forwardRef<YouTubeController, Props>(function YouTubeBackground(p
       iframe.allowFullscreen = true; iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       host.current.replaceChildren(iframe);
       player.current = new api.Player(iframe, { events: {
-        onReady: event => { if (cancelled) return; playerReady.current = true; applyVolume(); event.target.playVideo(); },
-        onStateChange: event => { if (!cancelled && event.data === 0) event.target.playVideo(); },
+        onReady: event => {
+          if (cancelled) return;
+          playerReady.current = true;
+          playback.current = createYouTubePlayback(event.target, {
+            startMuted: latest.current.startMuted,
+            volume: () => latest.current.volume,
+            onSoundRequired: required => latest.current.onSoundRequired(required),
+            onBlocked: () => latest.current.onBlocked(),
+          });
+          playback.current.start();
+          // Some embedded players stay cued without emitting onAutoplayBlocked.
+          watchdog = setTimeout(() => {
+            if (cancelled) return;
+            playback.current?.checkStartup();
+            retryWatchdog = setTimeout(() => { if (!cancelled) playback.current?.checkStartup(); }, 2500);
+          }, 2500);
+        },
+        onStateChange: event => {
+          if (cancelled) return;
+          if (event.data === 1) { clearTimeout(watchdog); clearTimeout(retryWatchdog); latest.current.onPlaying(); }
+          if (event.data === 0) event.target.playVideo();
+        },
         onPlaybackQualityChange: event => { if (!cancelled) latest.current.onQuality(qualityLabels[event.data] || 'Otomatik'); },
-        onAutoplayBlocked: () => { if (!cancelled) latest.current.onBlocked(); },
+        onAutoplayBlocked: () => { if (!cancelled) playback.current?.blocked(); },
         onError: event => {
           if (cancelled) return;
           const errorCode = Number(event.data);
@@ -100,8 +119,8 @@ export default forwardRef<YouTubeController, Props>(function YouTubeBackground(p
         },
       } });
     }).catch(() => { if (!cancelled) latest.current.onError('YouTube bağlantısı kurulamadı. Manzara fotoğrafı gösteriliyor.'); });
-    return () => { cancelled = true; playerReady.current = false; player.current?.destroy(); player.current = null; };
+    return () => { cancelled = true; clearTimeout(watchdog); clearTimeout(retryWatchdog); playback.current = null; playerReady.current = false; player.current?.destroy(); player.current = null; };
   }, [props.videoId]);
-  useEffect(applyVolume, [props.volume]);
+  useEffect(() => { if (playerReady.current) playback.current?.setVolume(); }, [props.volume]);
   return <div className="background-youtube" ref={host}/>;
 });
