@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Howl } from 'howler';
 import { soundList } from './sound-catalog';
 
-export function useAmbientAudio(volumes: Record<string, number>, muted: boolean, onError: (message: string) => void) {
+export function useAmbientAudio(volumes: Record<string, number>, muted: boolean, onError: (message: string) => void, globalGain = 1) {
   const [states, setStates] = useState<Record<string, 'loading' | 'playing' | 'paused' | 'error'>>({});
   const players = useRef(new Map<string, Howl>());
-  const latest = useRef({ volumes, muted, onError });
-  latest.current = { volumes, muted, onError };
+  const latest = useRef({ volumes, muted, onError, globalGain });
+  latest.current = { volumes, muted, onError, globalGain };
   const update = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export function useAmbientAudio(volumes: Record<string, number>, muted: boolean,
         const state = latest.current;
         const count = soundList.filter(s => (state.volumes[s.id] || 0) > 0).length;
         soundList.forEach(sound => {
-          const target = state.muted ? 0 : Math.max(0, Math.min(100, state.volumes[sound.id] || 0)) / 100 * .5 / Math.sqrt(Math.max(1, count));
+          const target = state.muted ? 0 : Math.max(0, Math.min(100, state.volumes[sound.id] || 0)) / 100 * .5 / Math.sqrt(Math.max(1, count)) * state.globalGain;
           let player = players.current.get(sound.id);
           if (!player && target > 0) {
             setStates(s => ({ ...s, [sound.id]: 'loading' }));
@@ -66,6 +66,6 @@ export function useAmbientAudio(volumes: Record<string, number>, muted: boolean,
     };
   }, []);
 
-  useEffect(() => { update.current(); }, [volumes, muted]);
+  useEffect(() => { update.current(); }, [volumes, muted, globalGain]);
   return states;
 }

@@ -8,7 +8,7 @@
 /* The optical layer owns the blur, refraction and highlights. A second filter
    on its host would create a backdrop root and hide the landscape from it. */
 .glass[data-glass-engine]{background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.glass[data-glass-engine]:hover{background:rgba(255,255,255,.045)}
+button.glass[data-glass-engine]:hover{background:rgba(255,255,255,.045)}
 .glass[data-glass-engine].selected{background:rgba(255,255,255,.08)}
 .glass[data-glass-engine] gl-fx{border-radius:inherit}
 .control-panel[data-glass-engine],.stats-pop[data-glass-engine]{color:#f7f9f3}
@@ -42,10 +42,19 @@
 .background-youtube{overflow:hidden}
 .background-youtube iframe{position:absolute;left:50%;top:50%;width:var(--youtube-cover-width,100%);height:var(--youtube-cover-height,100%);max-width:none;max-height:none;transform:translate(-50%,-50%)}
 .youtube-controls-open .background-youtube iframe{left:0;top:0;width:100%;height:100%;transform:none}
-/* Popups keep the live landscape as their only backdrop, rather than refracting
-   the timer and controls beneath them. Visibility preserves layout and playback. */
-.has-panel>.topbar,.has-panel>.focus-area,.has-panel>.bottom-area{visibility:hidden;pointer-events:none}
-.has-stats-preview>.focus-area{visibility:hidden;pointer-events:none}
+/* Only foreground pixels beneath the popup are excluded from its backdrop. */
+
+
 /* Fade the optical layers and content together in WAAPI. Parent opacity would
    hide the backdrop from the filter until the entrance animation completed. */
 .control-panel,.stats-pop{animation:none}
+.sound-positioner{z-index:15;outline:0}
+.sound-popover{position:relative;width:min(360px,calc(100vw - 24px));max-height:min(690px,calc(100dvh - 125px));border-radius:23px;background:rgba(18,24,22,.75);outline:0;overflow:visible}
+.sound-content{padding:22px;max-height:inherit;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;border-radius:inherit}
+.mixer-heading{display:flex;align-items:center;justify-content:space-between;gap:15px}.mixer-heading h2{margin:7px 0 0;font-size:23px;letter-spacing:-.04em;font-weight:450}.mixer-description{font-size:12px;color:#ffffff98;margin:14px 0 20px;line-height:1.6}.mixer-row{margin:16px 0}.mixer-label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:20px;font-size:13px}.mixer-label label{display:flex;flex-direction:column;gap:4px}.mixer-label small{font-size:10px;color:#ffffff70}.mixer-slider{display:flex;align-items:center;gap:10px;margin-top:8px}.mixer-slider input{flex:1;width:100%;min-width:40px}.mixer-slider output{width:34px;flex-shrink:0;font-size:11px;color:#ffffff90;text-align:right;font-variant-numeric:tabular-nums}.mixer-mute{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;flex-shrink:0;color:#ffffff9c}.mixer-mute[aria-pressed=true]{color:#ffffff4a}.cue-preview{display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 8px;background:#ffffff0c;border:1px solid #ffffff1a;border-radius:7px;color:#dce9c5}.mixer-section{display:flex;align-items:center;gap:8px;margin:20px 0 14px;padding-top:17px;border-top:1px solid #ffffff18;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#ffffff75}.mixer-individual{font-size:11px;color:#ffffff8f;margin-top:13px}.mixer-individual summary{cursor:pointer;padding:4px 0}.mixer-individual .mixer-row{padding-left:12px;border-left:1px solid #ffffff1a}.mixer-individual .mixer-label{font-size:12px}.mixer-footnote{font-size:10px;color:#ffffff65;margin:20px 0 0;padding-top:15px;border-top:1px solid #ffffff14;line-height:1.6}
+@media(max-width:700px){.sound-content{padding:20px}.sound-popover{max-height:calc(100dvh - 145px)}}
+
+/* Text actions keep their resting appearance; only the cursor signals interactivity. */
+.scene-caption button:hover,.text-action:hover{background:transparent;box-shadow:none}
+.scene-caption button:active,.text-action:active,.panel-dismiss:active{transform:none}
+.text-action,.scene-caption button,summary{cursor:pointer}

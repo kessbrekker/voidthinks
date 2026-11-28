@@ -23,7 +23,7 @@ Kendine bir alan aç. Minimal bir Pomodoro alanı; Next.js, React ve Cloudflare 
 
 Hazır MP4 videolarda cam, WebGL ile doğrudan oynatılan video karelerinden çizilir. Kaynak değiştiğinde sahne yeni video öğesine bağlanır. YouTube ve CORS izni bilinmeyen özel videolarda tarayıcının canlı arka plan filtresi kullanılır; eski manzara fotoğrafı cam kaynağı olarak kullanılmaz. Chromium canlı kırılmayı destekler; diğer tarayıcılarda bu kaynaklar canlı blur'a düşebilir. YouTube iframe kareleri JavaScript'e açılmadığı için WebGL ile kopyalanmaz. Panel içeriği cam yüzeyinden ayrı kaydırılır.
 
-Paneller açıkken arkadaki sayaç ve kontroller gizlenir; camın arkasında yalnızca canlı manzara/video kalır. Panel kapanınca düzen bozulmadan geri gelirler. YouTube arka planı pencerenin oranına göre merkezden `cover` biçiminde kırpılır, esnetilmez; oynatma kalitesi değiştirilmez. Kalite/oynatma kontrolleri açıldığında ise tüm oynatıcı görünür. Videolar açıldığında ses %50'ye ayarlanır; tarayıcı sesli otomatik oynatmayı engellerse başlat düğmesi gösterilir.
+Paneller açıldığında yalnızca panelin altına denk gelen ön plan pikselleri maskelenir; panel dışındaki sayaç ve kontroller görünür kalır. Cam doğrudan manzarayı/videoyu gösterir. Dağ, orman ve kıyı manzaraları sabit görseldir; videolar ayrı YouTube listesinden veya bağlantıyla açılır. YouTube arka planı pencerenin oranına göre merkezden `cover` biçiminde kırpılır, esnetilmez; oynatma kalitesi değiştirilmez. Kalite/oynatma kontrolleri açıldığında ise tüm oynatıcı görünür. Videolar açıldığında ses %50'ye ayarlanır; tarayıcı sesli otomatik oynatmayı engellerse başlat düğmesi gösterilir.
 
 ## Geliştirme
 
@@ -62,3 +62,5 @@ Ses kaynakları, düzenleyen kişiler, lisanslar ve MP3 dönüştürme bilgileri
 Sayaç çevrimdışıyken çalışır. Önceden yüklenen ses kaydı sekme açıkken çalmayı sürdürebilir; yeni sesler, görseller ve videolar bağlantı gerektirir.
 
 Tam ekran tarayıcı desteğine ve kullanıcı etkileşimine bağlıdır. Desteklenmeyen tarayıcılarda uygulama bilgi mesajı gösterir. Sayfa yenilendiğinde sayaç durur; toplam istatistikler saklanır. Sesler kullanıcı etkileşimi olmadan otomatik başlamaz.
+
+Alt paneldeki hoparlör düğmesi Base UI popover ses mikserini açar. Ana ses, video, ortam grubu ve altı ayrı ortam kaydı, arayüz tıklaması, odak ve mola bitiş bildirimleri ayrı ayarlanır. Bildirimlerin önizlemesi vardır; tercihler yerel depolamada saklanır.

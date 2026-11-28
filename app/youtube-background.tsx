@@ -40,7 +40,7 @@ export function parseYouTubeUrl(value: string): string | null {
 export const focusVideos = [
   { id: 'JI70V6UoC50', name: 'Orman deresi', detail: '4K · su ve orman · müziksiz' },
   { id: 'DjhwVcvoQQY', name: 'Ormanda yağmur', detail: '4K · doğa kaydı · müziksiz' },
-  { id: 'GEbQVdX-YZM', name: 'Şömine ateşi', detail: '4K · gerçek ateş çıtırtıları · müziksiz' },
+  { id: 'w3j6dMm1-fU', name: 'Şömine ateşi', detail: 'Şömine başında sakin bir an' },
 ];
 
 export type YouTubeController = { play: () => void };
